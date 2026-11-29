@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body class="app-canvas">
-    <header class="app-header">
+    <header class="app-header nav-bar">
       <div class="app-brand">
         <img
           src="./assets/logo.png"
@@ -30,13 +30,20 @@
           <h1 class="app-title">Quadro Vivo</h1>
           <p id="board-subtitle" class="text-muted app-subtitle">Meu Quadro</p>
         </div>
+        <div class="nav-board-picker">
+          <label for="header-board-select" class="visually-hidden">Selecionar quadro</label>
+          <select id="header-board-select" class="input-field nav-board-select" aria-label="Selecionar quadro"></select>
+        </div>
       </div>
 
-      <div class="app-actions">
+      <nav class="app-actions" aria-label="Navegação principal">
+        <button type="button" id="nav-board-btn" class="button-ghost nav-item-active" aria-current="page">
+          Quadro
+        </button>
         <button type="button" id="manage-boards-btn" class="button-ghost">
           Meus quadros
         </button>
-        <button type="button" id="manage-columns-btn" class="button-ghost">
+        <button type="button" id="manage-columns-btn" class="button-subtle">
           Colunas
         </button>
         <button type="button" id="archive-btn" class="button-ghost">
@@ -56,7 +63,7 @@
         <button type="button" id="new-card-btn" class="button-primary">
           + Novo Cartão
         </button>
-      </div>
+      </nav>
     </header>
 
     <section class="board-toolbar" aria-label="Busca, filtro e resumo de prazos">
@@ -94,7 +101,13 @@
           Limpar filtros
         </button>
       </div>
+
+      <div id="tag-filter-pills" class="tag-filter-pills" role="toolbar" aria-label="Filtro rápido por etiqueta"></div>
     </section>
+
+    <nav id="column-view-bar" class="column-view-bar" aria-label="Visualização por coluna">
+      <div id="column-view-pills" class="column-view-pills" role="tablist"></div>
+    </nav>
 
     <div id="reorder-paused-hint" class="filter-info-banner" hidden>
       Reordenação dentro da coluna pausada enquanto houver busca ou filtro ativo.
@@ -218,6 +231,11 @@
       aria-labelledby="edit-card-dialog-title"
     >
       <form id="edit-card-form" class="modal-form" novalidate>
+        <div id="edit-card-overdue-banner" class="wip-banner" hidden>
+          <span aria-hidden="true">⚠</span>
+          <span id="edit-card-overdue-text">Cartão vencido</span>
+        </div>
+
         <div class="modal-header">
           <h2 id="edit-card-dialog-title" class="modal-title">Detalhes do cartão</h2>
           <button
@@ -326,6 +344,9 @@
             </button>
           </div>
           <div class="modal-actions-right">
+            <button type="button" id="complete-card-btn" class="button-complete" hidden>
+              ✓ Concluir cartão
+            </button>
             <button type="button" id="edit-card-cancel-btn" class="button-ghost">
               Cancelar
             </button>
@@ -603,6 +624,29 @@
         </ul>
       </div>
     </dialog>
+
+    <div id="toast-notification" class="toast-notification" role="status" aria-live="polite" hidden>
+      <span id="toast-message"></span>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Navegação móvel">
+      <button type="button" class="bottom-nav-btn is-active" data-bottom-nav="board" aria-current="page">
+        <span aria-hidden="true">◫</span>
+        <span>Quadro</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-nav="boards">
+        <span aria-hidden="true">⊞</span>
+        <span>Quadros</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-nav="archive">
+        <span aria-hidden="true">⌸</span>
+        <span>Arquivados</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-bottom-nav="help">
+        <span aria-hidden="true">?</span>
+        <span>Ajuda</span>
+      </button>
+    </nav>
 
     <script type="module" src="./js/main.js"></script>
   </body>

@@ -2,34 +2,43 @@
   /* Cores principais */
   --color-primary: #000000;
   --color-on-primary: #ffffff;
-  --color-secondary: #0369a1;
+  --color-primary-container: #131b2e;
+  --color-on-primary-container: #eaf1ff;
+  --color-secondary: #006398;
   --color-on-secondary: #ffffff;
+  --color-secondary-container: #cce5ff;
+  --color-on-secondary-container: #00476e;
 
   /* Superfícies e texto */
   --color-surface: #ffffff;
-  --color-surface-canvas: #f8fafc;
-  --color-surface-column: #f1f5f9;
-  --color-on-surface: #0f172a;
-  --color-muted: #475569;
-  --color-border: #cbd5e1;
+  --color-surface-canvas: #f8f9ff;
+  --color-surface-column: #eff4ff;
+  --color-surface-container: #e5eeff;
+  --color-on-surface: #0b1c30;
+  --color-muted: #45464d;
+  --color-border: #c6c6cd;
+  --color-inverse-surface: #213145;
+  --color-inverse-on-surface: #eaf1ff;
 
   /* Estados e semântica */
-  --color-error: #b91c1c;
+  --color-error: #ba1a1a;
   --color-on-error: #ffffff;
-  --color-error-soft: #fee2e2;
-  --color-on-error-soft: #991b1b;
+  --color-error-soft: #ffdad6;
+  --color-on-error-soft: #93000a;
   --color-warning-soft: #fef3c7;
   --color-on-warning-soft: #92400e;
   --color-success-soft: #dcfce7;
   --color-on-success-soft: #166534;
+  --color-tertiary-soft: #7ffc97;
+  --color-on-tertiary-soft: #002109;
   --color-info-soft: #e0f2fe;
   --color-on-info-soft: #075985;
 
   /* Sombra e sobreposição */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-card-hover: 0 4px 10px rgba(15, 23, 42, 0.1);
-  --shadow-modal: 0 12px 32px rgba(15, 23, 42, 0.18);
-  --backdrop-modal: rgba(15, 23, 42, 0.55);
+  --shadow-card: 0 1px 3px rgba(11, 28, 48, 0.06), 0 1px 2px rgba(11, 28, 48, 0.04);
+  --shadow-card-hover: 0 4px 10px rgba(11, 28, 48, 0.1);
+  --shadow-modal: 0 12px 32px rgba(11, 28, 48, 0.18);
+  --backdrop-modal: rgba(11, 28, 48, 0.52);
 
   /* Tipografia */
   --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -85,35 +94,44 @@
   --tag-blue-fg: #075985;
   --tag-green-bg: #dcfce7;
   --tag-green-fg: #166534;
-  --tag-amber-bg: #fef3c7;
-  --tag-amber-fg: #92400e;
-  --tag-red-bg: #fee2e2;
-  --tag-red-fg: #991b1b;
+  --tag-amber-bg: #ffedd5;
+  --tag-amber-fg: #9a3412;
+  --tag-red-bg: #ffdad6;
+  --tag-red-fg: #93000a;
   --tag-purple-bg: #f3e8ff;
   --tag-purple-fg: #6b21a8;
 }
 
 [data-theme="dark"] {
-  --color-primary: #f8fafc;
-  --color-on-primary: #0f172a;
-  --color-secondary: #38bdf8;
-  --color-on-secondary: #082f49;
+  --color-primary: #f8f9ff;
+  --color-on-primary: #0b1c30;
+  --color-primary-container: #213145;
+  --color-on-primary-container: #eaf1ff;
+  --color-secondary: #5bb8fe;
+  --color-on-secondary: #001d31;
+  --color-secondary-container: #00476e;
+  --color-on-secondary-container: #cce5ff;
 
-  --color-surface: #1e293b;
-  --color-surface-canvas: #0f172a;
-  --color-surface-column: #162032;
-  --color-on-surface: #f8fafc;
-  --color-muted: #cbd5e1;
+  --color-surface: #131b2e;
+  --color-surface-canvas: #0b1322;
+  --color-surface-column: #10192b;
+  --color-surface-container: #1b263b;
+  --color-on-surface: #eaf1ff;
+  --color-muted: #c6c6cd;
   --color-border: #334155;
+  --color-inverse-surface: #eaf1ff;
+  --color-inverse-on-surface: #0b1c30;
 
   --color-error: #ef4444;
-  --color-on-error: #0f172a;
+  --color-on-error: #0b1322;
   --color-error-soft: #450a0a;
-  --color-on-error-soft: #fecaca;
+  --color-on-error-soft: #ffdad6;
   --color-warning-soft: #451a03;
   --color-on-warning-soft: #fde68a;
   --color-success-soft: #052e16;
   --color-on-success-soft: #bbf7d0;
+  --color-tertiary-soft: #166534;
+  --color-on-tertiary-soft: #dcfce7;
   --color-info-soft: #0c4a6e;
   --color-on-info-soft: #bae6fd;
 
@@ -127,10 +145,10 @@
   --tag-blue-fg: #bae6fd;
   --tag-green-bg: #052e16;
   --tag-green-fg: #bbf7d0;
-  --tag-amber-bg: #451a03;
-  --tag-amber-fg: #fde68a;
+  --tag-amber-bg: #431407;
+  --tag-amber-fg: #fed7aa;
   --tag-red-bg: #450a0a;
-  --tag-red-fg: #fecaca;
+  --tag-red-fg: #ffdad6;
   --tag-purple-bg: #3b0764;
   --tag-purple-fg: #e9d5ff;
 }
