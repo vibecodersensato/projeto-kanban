@@ -1,0 +1,10 @@
+{
+  "name": "quadro-vivo",
+  "version": "0.1.0",
+  "description": "Organizador visual individual de tarefas em estilo kanban.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}
