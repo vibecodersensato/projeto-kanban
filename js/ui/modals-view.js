@@ -1,4 +1,7 @@
-import { formatDueDateBR } from '../domain/board-service.js';
+import {
+  formatDueDateBR,
+  getBoardDueSummary,
+} from '../domain/board-service.js';
 
 /**
  * Renderiza a lista de quadros no modal "Meus quadros".
@@ -8,6 +11,7 @@ export function renderBoardsList({
   container,
   boards,
   activeBoardId,
+  todayISO = '',
   onSelectBoard,
   onRenameBoard,
   onReorderBoard,
@@ -18,6 +22,22 @@ export function renderBoardsList({
   boards.forEach((board, index) => {
     const row = document.createElement('div');
     row.className = 'manage-item-row';
+    const lastColId = board.columns[board.columns.length - 1]?.id ?? null;
+    const totalCards = board.cards.length;
+    const doneCards = lastColId
+      ? board.cards.filter((c) => c.columnId === lastColId).length
+      : 0;
+    const progressPct =
+      totalCards > 0 ? Math.round((doneCards / totalCards) * 100) : 0;
+    const { overdueCount } = todayISO
+      ? getBoardDueSummary(board, todayISO)
+      : { overdueCount: 0 };
+
+    if (overdueCount > 0) {
+      row.classList.add('has-overdue');
+    } else if (board.id === activeBoardId) {
+      row.classList.add('is-active-board');
+    }
 
     const main = document.createElement('div');
     main.className = 'manage-item-main';
@@ -38,6 +58,24 @@ export function renderBoardsList({
     );
 
     main.append(nameInput, renameBtn);
+
+    const progressWrap = document.createElement('div');
+    progressWrap.className = 'board-progress-wrap';
+
+    const progressLabel = document.createElement('span');
+    progressLabel.className = 'text-muted form-hint';
+    const overdueText = overdueCount > 0 ? ` · ⚠ ${overdueCount} vencido(s)` : '';
+    progressLabel.textContent = `${board.columns.length} colunas · Progresso: ${doneCards} de ${totalCards} (${progressPct}%)${overdueText}`;
+
+    const track = document.createElement('div');
+    track.className = 'board-progress-track';
+    const fill = document.createElement('div');
+    fill.className = 'board-progress-fill';
+    fill.style.width = `${progressPct}%`;
+    track.appendChild(fill);
+
+    progressWrap.append(progressLabel, track);
+    main.appendChild(progressWrap);
 
     const actions = document.createElement('div');
     actions.className = 'manage-item-actions';

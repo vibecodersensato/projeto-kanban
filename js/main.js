@@ -12,9 +12,11 @@ import {
   deleteCard,
   deleteColumn,
   filterCards,
+  formatDueDateBR,
   getActiveBoard,
   getBoardDueSummary,
   getBoardTags,
+  getDueStatus,
   getTodayISO,
   moveCard,
   renameBoard,
@@ -89,6 +91,9 @@ const elements = {
   cardCancelBtn: document.getElementById('card-cancel-btn'),
   editCardDialog: document.getElementById('edit-card-dialog'),
   editCardForm: document.getElementById('edit-card-form'),
+  editCardOverdueBanner: document.getElementById('edit-card-overdue-banner'),
+  editCardOverdueText: document.getElementById('edit-card-overdue-text'),
+  completeCardBtn: document.getElementById('complete-card-btn'),
   editCardError: document.getElementById('edit-card-error'),
   editCardTitleInput: document.getElementById('edit-card-title-input'),
   editCardTitleCounter: document.getElementById('edit-card-title-counter'),
@@ -385,6 +390,19 @@ function openCardDetailsModal(cardId) {
   elements.tagHelperText.textContent = '';
   elements.tagHelperText.classList.remove('is-error');
   elements.archiveCardBtn.hidden = card.columnId !== lastColumnId;
+  if (elements.completeCardBtn) {
+    elements.completeCardBtn.hidden =
+      !lastColumnId || card.columnId === lastColumnId;
+  }
+  if (elements.editCardOverdueBanner && elements.editCardOverdueText) {
+    const dueStatus = getDueStatus(card, getTodayISO(), lastColumnId);
+    if (dueStatus === 'overdue') {
+      elements.editCardOverdueText.textContent = `Cartão vencido (prazo era ${formatDueDateBR(card.dueDate)})`;
+      elements.editCardOverdueBanner.hidden = false;
+    } else {
+      elements.editCardOverdueBanner.hidden = true;
+    }
+  }
 
   populateColumnSelect(elements.editCardColumnSelect, card.columnId);
   showDialogError(elements.editCardError, null);
@@ -557,6 +575,7 @@ function refreshBoardsDialog() {
     container: elements.boardsList,
     boards: appState.boards,
     activeBoardId: appState.activeBoardId,
+    todayISO: getTodayISO(),
     onSelectBoard: (boardId) => {
       const res = selectBoard(appState, boardId);
       if (!res.ok) {
@@ -701,6 +720,7 @@ function refreshArchiveDialog() {
       appState = res.state;
       persistAndRender();
       refreshArchiveDialog();
+      showToast('Cartão restaurado para a última coluna.');
     },
   });
 }
@@ -1058,6 +1078,26 @@ elements.helpBtn.addEventListener('click', () => openDialog(elements.helpDialog)
 elements.helpCloseBtn.addEventListener('click', () =>
   closeDialog(elements.helpDialog),
 );
+
+if (elements.completeCardBtn) {
+  elements.completeCardBtn.addEventListener('click', () => {
+    const board = getActiveBoard(appState);
+    const lastColumnId = board?.columns[board.columns.length - 1]?.id ?? null;
+    if (!editingCardId || !lastColumnId) {
+      return;
+    }
+    const result = moveCard(appState, editingCardId, lastColumnId);
+    if (!result.ok) {
+      showDialogError(elements.editCardError, result.error);
+      return;
+    }
+    appState = result.state;
+    editingCardId = null;
+    closeDialog(elements.editCardDialog);
+    persistAndRender();
+    showToast('Cartão movido para concluído.');
+  });
+}
 
 if (elements.headerBoardSelect) {
   elements.headerBoardSelect.addEventListener('change', () => {
