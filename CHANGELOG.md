@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 
 ### Adicionado
 
+- Gestão de múltiplos quadros (até 10 quadros independentes com criação, renomeação, reordenação e exclusão).
+- Gestão de colunas (1 a 8 por quadro) com realocação de cartões ao excluir, limite opcional por coluna com aviso em destaque e contadores de vencidos e vencendo hoje.
+- Arquivamento de cartões concluídos da última coluna e restauração a partir da janela de arquivados.
+- Exportação e restauração de cópia de segurança completa em arquivo `.json` com validação e confirmação.
 - Edição de cartões em janela de detalhes com descrição (até 1.000 caracteres), até 5 etiquetas coloridas com sugestão rápida e exclusão com confirmação.
 - Reordenação de cartões dentro da mesma coluna por arrastar ou pelos botões de subir e descer.
 - Barra de busca por texto (título e descrição) e filtro por etiqueta, com contador de visíveis por coluna e opção de limpar filtros.
