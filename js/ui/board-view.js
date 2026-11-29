@@ -1,4 +1,8 @@
-import { formatDueDateBR, getDueStatus } from '../domain/board-service.js';
+import {
+  filterCards,
+  formatDueDateBR,
+  getDueStatus,
+} from '../domain/board-service.js';
 
 const DUE_BADGE_META = Object.freeze({
   overdue: {
@@ -23,13 +27,6 @@ const DUE_BADGE_META = Object.freeze({
   },
 });
 
-/**
- * Cria o elemento de badge de prazo quando o cartão possui data.
- * @param {object} card
- * @param {string} todayISO
- * @param {string} lastColumnId
- * @returns {HTMLSpanElement|null}
- */
 function createDueBadge(card, todayISO, lastColumnId) {
   const status = getDueStatus(card, todayISO, lastColumnId);
   if (status === 'none') {
@@ -51,20 +48,42 @@ function createDueBadge(card, todayISO, lastColumnId) {
   return badge;
 }
 
-/**
- * Cria o elemento visual e acessível de um cartão de tarefa.
- * @param {object} card
- * @param {Array<object>} columns
- * @param {string} todayISO
- * @param {string} lastColumnId
- * @param {(cardId: string, targetColumnId: string) => void} onMoveCard
- * @returns {HTMLElement}
- */
-function createCardElement(card, columns, todayISO, lastColumnId, onMoveCard) {
+function createTagsRow(tags) {
+  if (!Array.isArray(tags) || tags.length === 0) {
+    return null;
+  }
+
+  const row = document.createElement('div');
+  row.className = 'card-tags';
+
+  for (const tag of tags) {
+    const chip = document.createElement('span');
+    chip.className = `chip-tag chip-tag--${tag.color || 'blue'}`;
+    chip.textContent = tag.name;
+    row.appendChild(chip);
+  }
+
+  return row;
+}
+
+function createCardElement({
+  card,
+  columns,
+  todayISO,
+  lastColumnId,
+  indexInColumn,
+  totalInColumn,
+  hasActiveFilter,
+  onMoveCard,
+  onReorderCard,
+  onOpenCardDetails,
+}) {
   const article = document.createElement('article');
   article.className = 'card-task';
   article.draggable = true;
   article.dataset.cardId = card.id;
+  article.dataset.columnId = card.columnId;
+  article.dataset.colIndex = String(indexInColumn);
 
   article.addEventListener('dragstart', (event) => {
     article.classList.add('is-dragging');
@@ -78,10 +97,55 @@ function createCardElement(card, columns, todayISO, lastColumnId, onMoveCard) {
     article.classList.remove('is-dragging');
   });
 
+  article.addEventListener('dragover', (event) => {
+    if (hasActiveFilter) {
+      return;
+    }
+    event.preventDefault();
+  });
+
+  article.addEventListener('drop', (event) => {
+    const draggedCardId = event.dataTransfer?.getData('text/plain');
+    if (!draggedCardId || draggedCardId === card.id) {
+      return;
+    }
+
+    const draggedEl = document.querySelector(
+      `[data-card-id="${CSS.escape(draggedCardId)}"]`,
+    );
+    if (draggedEl && draggedEl.dataset.columnId === card.columnId) {
+      if (hasActiveFilter) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = article.getBoundingClientRect();
+      const dropAfter = event.clientY > rect.top + rect.height / 2;
+      const draggedIndex = Number(draggedEl.dataset.colIndex);
+      let targetIndex = dropAfter ? indexInColumn + 1 : indexInColumn;
+      if (draggedIndex < targetIndex) {
+        targetIndex -= 1;
+      }
+      onReorderCard(draggedCardId, { targetIndex });
+    }
+  });
+
+  const tagsRow = createTagsRow(card.tags);
+  if (tagsRow) {
+    article.appendChild(tagsRow);
+  }
+
   const titleEl = document.createElement('h3');
   titleEl.className = 'card-title';
   titleEl.textContent = card.title;
   article.appendChild(titleEl);
+
+  if (card.description && card.description.trim() !== '') {
+    const descHint = document.createElement('p');
+    descHint.className = 'card-desc-hint';
+    descHint.textContent = card.description.trim();
+    article.appendChild(descHint);
+  }
 
   const badge = createDueBadge(card, todayISO, lastColumnId);
   if (badge) {
@@ -123,23 +187,66 @@ function createCardElement(card, columns, todayISO, lastColumnId, onMoveCard) {
   moveRow.append(moveLabel, moveSelect);
   article.appendChild(moveRow);
 
+  const actionsRow = document.createElement('div');
+  actionsRow.className = 'card-actions-row';
+
+  const detailsBtn = document.createElement('button');
+  detailsBtn.type = 'button';
+  detailsBtn.className = 'button-ghost';
+  detailsBtn.textContent = 'Detalhes';
+  detailsBtn.setAttribute('aria-label', `Abrir detalhes de "${card.title}"`);
+  detailsBtn.addEventListener('click', () => onOpenCardDetails(card.id));
+
+  const reorderGroup = document.createElement('div');
+  reorderGroup.className = 'card-reorder-group';
+
+  const upBtn = document.createElement('button');
+  upBtn.type = 'button';
+  upBtn.className = 'button-ghost card-icon-btn';
+  upBtn.textContent = '↑';
+  upBtn.title = 'Subir cartão na coluna';
+  upBtn.setAttribute('aria-label', `Subir cartão "${card.title}"`);
+  upBtn.disabled = hasActiveFilter || indexInColumn === 0;
+  upBtn.addEventListener('click', () =>
+    onReorderCard(card.id, { direction: 'up' }),
+  );
+
+  const downBtn = document.createElement('button');
+  downBtn.type = 'button';
+  downBtn.className = 'button-ghost card-icon-btn';
+  downBtn.textContent = '↓';
+  downBtn.title = 'Descer cartão na coluna';
+  downBtn.setAttribute('aria-label', `Descer cartão "${card.title}"`);
+  downBtn.disabled = hasActiveFilter || indexInColumn >= totalInColumn - 1;
+  downBtn.addEventListener('click', () =>
+    onReorderCard(card.id, { direction: 'down' }),
+  );
+
+  reorderGroup.append(upBtn, downBtn);
+  actionsRow.append(detailsBtn, reorderGroup);
+  article.appendChild(actionsRow);
+
   return article;
 }
 
 /**
- * Renderiza o quadro completo (abas móveis, colunas e cartões).
+ * Renderiza o quadro completo (abas móveis, colunas e cartões filtrados).
  * @param {object} params
  */
 export function renderBoard({
   board,
   todayISO,
   activeMobileColumnId,
+  filterQuery = '',
+  filterTagName = '',
   columnsContainer,
   mobileTabsContainer,
   subtitleElement,
   onSelectMobileColumn,
   onOpenNewCard,
   onMoveCard,
+  onReorderCard,
+  onOpenCardDetails,
 }) {
   if (!board) {
     return;
@@ -149,13 +256,22 @@ export function renderBoard({
     subtitleElement.textContent = board.name;
   }
 
+  const hasActiveFilter =
+    filterQuery.trim() !== '' || filterTagName.trim() !== '';
   const lastColumnId = board.columns[board.columns.length - 1]?.id ?? null;
 
-  // Renderiza abas para telas estreitas (celular)
   if (mobileTabsContainer) {
     mobileTabsContainer.innerHTML = '';
     for (const col of board.columns) {
-      const count = board.cards.filter((c) => c.columnId === col.id).length;
+      const allColCards = board.cards.filter((c) => c.columnId === col.id);
+      const visibleColCards = filterCards(allColCards, {
+        query: filterQuery,
+        tagName: filterTagName,
+      });
+      const countText = hasActiveFilter
+        ? `${visibleColCards.length}/${allColCards.length}`
+        : `${allColCards.length}`;
+
       const tabBtn = document.createElement('button');
       tabBtn.type = 'button';
       tabBtn.className = 'mobile-tab-btn';
@@ -164,17 +280,20 @@ export function renderBoard({
         'aria-selected',
         String(col.id === activeMobileColumnId),
       );
-      tabBtn.textContent = `${col.name} (${count})`;
+      tabBtn.textContent = `${col.name} (${countText})`;
       tabBtn.addEventListener('click', () => onSelectMobileColumn(col.id));
       mobileTabsContainer.appendChild(tabBtn);
     }
   }
 
-  // Renderiza colunas
   columnsContainer.innerHTML = '';
 
   for (const col of board.columns) {
-    const colCards = board.cards.filter((card) => card.columnId === col.id);
+    const allColCards = board.cards.filter((card) => card.columnId === col.id);
+    const visibleColCards = filterCards(allColCards, {
+      query: filterQuery,
+      tagName: filterTagName,
+    });
 
     const section = document.createElement('section');
     section.className = 'column-track';
@@ -217,8 +336,15 @@ export function renderBoard({
 
     const countBadge = document.createElement('span');
     countBadge.className = 'column-count';
-    countBadge.textContent = String(colCards.length);
-    countBadge.setAttribute('aria-label', `${colCards.length} cartões`);
+    countBadge.textContent = hasActiveFilter
+      ? `${visibleColCards.length}/${allColCards.length}`
+      : String(allColCards.length);
+    countBadge.setAttribute(
+      'aria-label',
+      hasActiveFilter
+        ? `${visibleColCards.length} de ${allColCards.length} cartões`
+        : `${allColCards.length} cartões`,
+    );
 
     header.append(title, countBadge);
     section.appendChild(header);
@@ -226,23 +352,30 @@ export function renderBoard({
     const cardsList = document.createElement('div');
     cardsList.className = 'column-cards';
 
-    if (colCards.length === 0) {
+    if (visibleColCards.length === 0) {
       const emptyMsg = document.createElement('p');
       emptyMsg.className = 'column-empty';
-      emptyMsg.textContent = 'Nenhum cartão nesta etapa';
+      emptyMsg.textContent = hasActiveFilter
+        ? 'Nenhum cartão compatível nesta etapa'
+        : 'Nenhum cartão nesta etapa';
       cardsList.appendChild(emptyMsg);
     } else {
-      for (const card of colCards) {
+      visibleColCards.forEach((card, index) => {
         cardsList.appendChild(
-          createCardElement(
+          createCardElement({
             card,
-            board.columns,
+            columns: board.columns,
             todayISO,
             lastColumnId,
+            indexInColumn: index,
+            totalInColumn: visibleColCards.length,
+            hasActiveFilter,
             onMoveCard,
-          ),
+            onReorderCard,
+            onOpenCardDetails,
+          }),
         );
-      }
+      });
     }
 
     section.appendChild(cardsList);
