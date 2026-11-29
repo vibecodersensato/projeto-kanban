@@ -484,3 +484,241 @@ body {
     flex: 1;
   }
 }
+
+/* Barra de busca e filtro */
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-md);
+  max-width: 1200px;
+  margin: 0 auto var(--space-md);
+  padding: var(--space-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.toolbar-field {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.toolbar-filter-select {
+  flex: 0 1 240px;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.filter-info-banner,
+.filter-empty-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  max-width: 1200px;
+  margin: 0 auto var(--space-md);
+  padding: 12px var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+}
+
+.filter-info-banner[hidden],
+.filter-empty-banner[hidden],
+.quick-tags-section[hidden] {
+  display: none;
+}
+
+/* Etiquetas */
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.chip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 26px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-label-sm-size);
+  font-weight: var(--text-label-sm-weight);
+  line-height: var(--text-label-sm-line);
+}
+
+.chip-tag--blue {
+  background-color: var(--tag-blue-bg);
+  color: var(--tag-blue-fg);
+}
+
+.chip-tag--green {
+  background-color: var(--tag-green-bg);
+  color: var(--tag-green-fg);
+}
+
+.chip-tag--amber {
+  background-color: var(--tag-amber-bg);
+  color: var(--tag-amber-fg);
+}
+
+.chip-tag--red {
+  background-color: var(--tag-red-bg);
+  color: var(--tag-red-fg);
+}
+
+.chip-tag--purple {
+  background-color: var(--tag-purple-bg);
+  color: var(--tag-purple-fg);
+}
+
+.card-desc-hint {
+  margin: 0;
+  font-size: var(--text-label-md-size);
+  color: var(--color-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.card-reorder-group {
+  display: inline-flex;
+  gap: var(--space-xs);
+}
+
+.card-icon-btn {
+  padding: 0 10px;
+}
+
+.card-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Modal de edição e etiquetas */
+.modal-dialog-wide {
+  max-width: 580px;
+}
+
+.textarea-field {
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.edit-tags-list,
+.quick-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.tag-remove-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.quick-tag-btn {
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.tag-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.tag-add-row .input-field {
+  flex: 1 1 180px;
+}
+
+.tag-color-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.tag-color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tag-color-swatch[aria-checked="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-secondary);
+}
+
+.tag-color-swatch--blue {
+  background-color: var(--tag-blue-fg);
+}
+
+.tag-color-swatch--green {
+  background-color: var(--tag-green-fg);
+}
+
+.tag-color-swatch--amber {
+  background-color: var(--tag-amber-fg);
+}
+
+.tag-color-swatch--red {
+  background-color: var(--tag-red-fg);
+}
+
+.tag-color-swatch--purple {
+  background-color: var(--tag-purple-fg);
+}
+
+.modal-actions-split {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.modal-actions-right {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.button-danger {
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.button-danger-solid {
+  background-color: var(--color-error);
+  color: var(--color-on-error);
+}
+
+.confirm-delete-message {
+  margin: 0 0 var(--space-md);
+}

@@ -1,7 +1,26 @@
-import { createDefaultState, isValidISODate } from './board-service.js';
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TAGS_PER_CARD,
+  MAX_TAG_NAME_LENGTH,
+  TAG_COLORS,
+  createDefaultState,
+  isValidISODate,
+} from './board-service.js';
 
 export const STORAGE_KEY = 'quadro-vivo:state:v1';
 export const THEME_STORAGE_KEY = 'quadro-vivo:theme';
+
+function isValidTag(tag) {
+  return (
+    tag &&
+    typeof tag === 'object' &&
+    typeof tag.id === 'string' &&
+    typeof tag.name === 'string' &&
+    tag.name.trim().length > 0 &&
+    tag.name.trim().length <= MAX_TAG_NAME_LENGTH &&
+    TAG_COLORS.includes(tag.color)
+  );
+}
 
 /**
  * Valida se o objeto carregado corresponde à estrutura esperada do estado v1.
@@ -48,18 +67,58 @@ export function isValidState(candidate) {
       columnIds.add(col.id);
     }
 
-    return board.cards.every(
-      (card) =>
-        card &&
-        typeof card.id === 'string' &&
-        typeof card.columnId === 'string' &&
-        columnIds.has(card.columnId) &&
-        typeof card.title === 'string' &&
-        card.title.trim().length > 0 &&
-        (card.dueDate === null ||
-          (typeof card.dueDate === 'string' && isValidISODate(card.dueDate))),
-    );
+    return board.cards.every((card) => {
+      if (
+        !card ||
+        typeof card.id !== 'string' ||
+        typeof card.columnId !== 'string' ||
+        !columnIds.has(card.columnId) ||
+        typeof card.title !== 'string' ||
+        card.title.trim().length === 0 ||
+        !(
+          card.dueDate === null ||
+          card.dueDate === undefined ||
+          (typeof card.dueDate === 'string' && isValidISODate(card.dueDate))
+        )
+      ) {
+        return false;
+      }
+
+      if (
+        card.description !== undefined &&
+        (typeof card.description !== 'string' ||
+          card.description.length > MAX_DESCRIPTION_LENGTH)
+      ) {
+        return false;
+      }
+
+      if (
+        card.tags !== undefined &&
+        (!Array.isArray(card.tags) ||
+          card.tags.length > MAX_TAGS_PER_CARD ||
+          !card.tags.every(isValidTag))
+      ) {
+        return false;
+      }
+
+      return true;
+    });
   });
+}
+
+function normalizeLoadedState(state) {
+  return {
+    ...state,
+    boards: state.boards.map((board) => ({
+      ...board,
+      cards: board.cards.map((card) => ({
+        ...card,
+        description: typeof card.description === 'string' ? card.description : '',
+        dueDate: card.dueDate ?? null,
+        tags: Array.isArray(card.tags) ? card.tags : [],
+      })),
+    })),
+  };
 }
 
 /**
@@ -115,7 +174,7 @@ export function loadState(storage, key = STORAGE_KEY) {
 
     return {
       ok: true,
-      state: parsed,
+      state: normalizeLoadedState(parsed),
       recovered: false,
       error: null,
     };

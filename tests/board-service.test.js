@@ -2,14 +2,22 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_CARDS_PER_BOARD,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TAGS_PER_CARD,
+  MAX_TAG_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   addCard,
   createDefaultState,
+  deleteCard,
+  filterCards,
   formatDueDateBR,
   getActiveBoard,
+  getBoardTags,
   getDueStatus,
   getTodayISO,
   moveCard,
+  reorderCard,
+  updateCard,
 } from '../js/domain/board-service.js';
 
 describe('board-service', () => {
@@ -147,5 +155,123 @@ describe('board-service', () => {
     assert.equal(invalid.ok, false);
     assert.equal(formatDueDateBR('2026-11-29'), '29/11/2026');
     assert.equal(getTodayISO(new Date(2026, 2, 10)), '2026-03-10');
+  });
+
+  it('edita título, descrição, prazo e até 5 etiquetas respeitando limites', () => {
+    const initial = createDefaultState();
+    const created = addCard(initial, { title: 'Orçamento inicial' });
+
+    const updated = updateCard(created.state, created.card.id, {
+      title: 'Orçamento aprovado',
+      description: 'Enviar versão final em PDF para o cliente.',
+      dueDate: '2026-12-05',
+      tags: [
+        { name: 'Cliente A', color: 'blue' },
+        { name: 'Urgente', color: 'red' },
+      ],
+    });
+    assert.equal(updated.ok, true);
+    assert.equal(updated.card.title, 'Orçamento aprovado');
+    assert.equal(updated.card.tags.length, 2);
+
+    const longDesc = updateCard(updated.state, created.card.id, {
+      description: 'x'.repeat(MAX_DESCRIPTION_LENGTH + 1),
+    });
+    assert.equal(longDesc.ok, false);
+    assert.match(longDesc.error, /1\.?000/);
+
+    const tooManyTags = updateCard(updated.state, created.card.id, {
+      tags: Array.from({ length: MAX_TAGS_PER_CARD + 1 }, (_, idx) => ({
+        name: `Tag ${idx + 1}`,
+        color: 'blue',
+      })),
+    });
+    assert.equal(tooManyTags.ok, false);
+    assert.match(tooManyTags.error, /5 etiquetas/);
+
+    const longTag = updateCard(updated.state, created.card.id, {
+      tags: [{ name: 't'.repeat(MAX_TAG_NAME_LENGTH + 1), color: 'green' }],
+    });
+    assert.equal(longTag.ok, false);
+    assert.match(longTag.error, /30/);
+  });
+
+  it('exclui cartão existente e rejeita exclusão de cartão inexistente', () => {
+    const initial = createDefaultState();
+    const created = addCard(initial, { title: 'Cartão temporário' });
+
+    const deleted = deleteCard(created.state, created.card.id);
+    assert.equal(deleted.ok, true);
+    assert.equal(getActiveBoard(deleted.state).cards.length, 0);
+
+    const missing = deleteCard(deleted.state, 'nao-existe');
+    assert.equal(missing.ok, false);
+  });
+
+  it('reordena cartões dentro da mesma coluna por direção e índice sem afetar outras colunas', () => {
+    let state = createDefaultState();
+    state = addCard(state, { title: 'Primeiro', columnId: 'col-todo' }).state;
+    state = addCard(state, { title: 'Outro bloco', columnId: 'col-doing' }).state;
+    state = addCard(state, { title: 'Segundo', columnId: 'col-todo' }).state;
+    state = addCard(state, { title: 'Terceiro', columnId: 'col-todo' }).state;
+
+    const thirdId = getActiveBoard(state).cards.find(
+      (c) => c.title === 'Terceiro',
+    ).id;
+    const movedUp = reorderCard(state, thirdId, { direction: 'up' });
+    assert.equal(movedUp.ok, true);
+
+    const todoTitlesAfterUp = getActiveBoard(movedUp.state)
+      .cards.filter((c) => c.columnId === 'col-todo')
+      .map((c) => c.title);
+    assert.deepEqual(todoTitlesAfterUp, ['Primeiro', 'Terceiro', 'Segundo']);
+
+    const movedToTop = reorderCard(movedUp.state, thirdId, { targetIndex: 0 });
+    const todoTitlesAtTop = getActiveBoard(movedToTop.state)
+      .cards.filter((c) => c.columnId === 'col-todo')
+      .map((c) => c.title);
+    assert.deepEqual(todoTitlesAtTop, ['Terceiro', 'Primeiro', 'Segundo']);
+
+    const doingCards = getActiveBoard(movedToTop.state).cards.filter(
+      (c) => c.columnId === 'col-doing',
+    );
+    assert.equal(doingCards.length, 1);
+    assert.equal(doingCards[0].title, 'Outro bloco');
+  });
+
+  it('filtra cartões por texto (título e descrição) e por etiqueta, listando etiquetas únicas', () => {
+    let state = createDefaultState();
+    const c1 = addCard(state, {
+      title: 'Revisar contrato',
+      description: 'Ajustar cláusula da loja Alpha',
+      tags: [{ name: 'Cliente Alpha', color: 'blue' }],
+    });
+    state = c1.state;
+    const c2 = addCard(state, {
+      title: 'Criar logo',
+      description: 'Proposta inicial',
+      tags: [{ name: 'Portfólio', color: 'purple' }],
+    });
+    state = c2.state;
+
+    const board = getActiveBoard(state);
+    assert.deepEqual(
+      getBoardTags(board).map((t) => t.name),
+      ['Cliente Alpha', 'Portfólio'],
+    );
+
+    const byDesc = filterCards(board.cards, { query: 'ALPHA' });
+    assert.equal(byDesc.length, 1);
+    assert.equal(byDesc[0].title, 'Revisar contrato');
+
+    const byTag = filterCards(board.cards, { tagName: 'portfólio' });
+    assert.equal(byTag.length, 1);
+    assert.equal(byTag[0].title, 'Criar logo');
+
+    const combinedEmpty = filterCards(board.cards, {
+      query: 'logo',
+      tagName: 'Cliente Alpha',
+    });
+    assert.equal(combinedEmpty.length, 0);
   });
 });

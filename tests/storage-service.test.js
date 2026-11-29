@@ -90,4 +90,35 @@ describe('storage-service', () => {
     assert.equal(saveRes.ok, false);
     assert.match(saveRes.error, /não foi possível salvar/i);
   });
+
+  it('normaliza cartões legados sem descrição/etiquetas e persiste etiquetas corretamente', () => {
+    const legacyState = {
+      version: 1,
+      activeBoardId: 'board-1',
+      boards: [
+        {
+          id: 'board-1',
+          name: 'Meu Quadro',
+          columns: [{ id: 'col-todo', name: 'A fazer' }],
+          cards: [
+            {
+              id: 'card-legacy',
+              columnId: 'col-todo',
+              title: 'Cartão antigo',
+              dueDate: null,
+            },
+          ],
+        },
+      ],
+    };
+
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify(legacyState),
+    });
+
+    const loaded = loadState(storage, STORAGE_KEY);
+    assert.equal(loaded.ok, true);
+    assert.equal(loaded.state.boards[0].cards[0].description, '');
+    assert.deepEqual(loaded.state.boards[0].cards[0].tags, []);
+  });
 });

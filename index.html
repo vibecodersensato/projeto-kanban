@@ -47,6 +47,49 @@
       </div>
     </header>
 
+    <section class="board-toolbar" aria-label="Busca e filtro do quadro">
+      <div class="toolbar-field">
+        <label for="search-input" class="form-label">Buscar cartões</label>
+        <input
+          type="search"
+          id="search-input"
+          class="input-field"
+          placeholder="Buscar por título ou descrição..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="toolbar-field toolbar-filter-select">
+        <label for="tag-filter-select" class="form-label">Filtrar por etiqueta</label>
+        <select id="tag-filter-select" class="input-field">
+          <option value="">Todas as etiquetas</option>
+        </select>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" id="clear-filters-btn" class="button-ghost" hidden>
+          Limpar filtros
+        </button>
+      </div>
+    </section>
+
+    <div id="reorder-paused-hint" class="filter-info-banner" hidden>
+      Reordenação dentro da coluna pausada enquanto houver busca ou filtro ativo.
+    </div>
+
+    <div
+      id="filter-empty-banner"
+      class="filter-empty-banner"
+      role="status"
+      aria-live="polite"
+      hidden
+    >
+      <span>Nenhum cartão encontrado para os filtros aplicados.</span>
+      <button type="button" id="empty-clear-filters-btn" class="button-ghost">
+        Limpar filtros
+      </button>
+    </div>
+
     <div
       id="global-alert"
       class="alert-error"
@@ -142,6 +185,152 @@
           </button>
         </div>
       </form>
+    </dialog>
+
+    <dialog
+      id="edit-card-dialog"
+      class="modal-dialog modal-dialog-wide"
+      aria-labelledby="edit-card-dialog-title"
+    >
+      <form id="edit-card-form" class="modal-form" novalidate>
+        <div class="modal-header">
+          <h2 id="edit-card-dialog-title" class="modal-title">Detalhes do cartão</h2>
+          <button
+            type="button"
+            id="edit-card-close-btn"
+            class="button-ghost modal-close-btn"
+            aria-label="Fechar detalhes"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <div
+          id="edit-card-error"
+          class="alert-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <div class="form-group">
+          <label for="edit-card-title-input" class="form-label">
+            Título do cartão <span aria-hidden="true">*</span>
+          </label>
+          <input
+            type="text"
+            id="edit-card-title-input"
+            class="input-field"
+            maxlength="120"
+            autocomplete="off"
+            required
+          />
+          <div id="edit-card-title-counter" class="text-muted form-hint">
+            100 caracteres restantes
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-card-desc-input" class="form-label">Descrição</label>
+          <textarea
+            id="edit-card-desc-input"
+            class="input-field textarea-field"
+            rows="4"
+            maxlength="1050"
+            placeholder="Anote detalhes, combinados ou próximos passos..."
+          ></textarea>
+          <div id="edit-card-desc-counter" class="text-muted form-hint">
+            1000 caracteres restantes
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-card-column-select" class="form-label">Coluna</label>
+            <select id="edit-card-column-select" class="input-field"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-card-due-input" class="form-label">Prazo (opcional)</label>
+            <input type="date" id="edit-card-due-input" class="input-field" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Etiquetas (até 5)</span>
+          <div id="edit-tags-list" class="edit-tags-list"></div>
+
+          <div id="quick-tags-section" class="quick-tags-section" hidden>
+            <span class="text-muted form-hint">Usadas neste quadro:</span>
+            <div id="quick-tags-list" class="quick-tags-list"></div>
+          </div>
+
+          <div class="tag-add-row">
+            <input
+              type="text"
+              id="new-tag-name-input"
+              class="input-field"
+              maxlength="35"
+              placeholder="Nome da etiqueta (1 a 30 letras)"
+              aria-label="Nome da nova etiqueta"
+            />
+            <div
+              id="tag-color-picker"
+              class="tag-color-picker"
+              role="radiogroup"
+              aria-label="Cor da etiqueta"
+            ></div>
+            <button type="button" id="add-tag-btn" class="button-accent">
+              + Etiqueta
+            </button>
+          </div>
+          <div id="tag-helper-text" class="text-muted form-hint"></div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="modal-actions modal-actions-split">
+          <button type="button" id="delete-card-btn" class="button-ghost button-danger">
+            Excluir cartão
+          </button>
+          <div class="modal-actions-right">
+            <button type="button" id="edit-card-cancel-btn" class="button-ghost">
+              Cancelar
+            </button>
+            <button type="submit" id="edit-card-save-btn" class="button-primary">
+              Salvar alterações
+            </button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      id="confirm-delete-dialog"
+      class="modal-dialog"
+      aria-labelledby="confirm-delete-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="confirm-delete-title" class="modal-title">Excluir cartão?</h2>
+        </div>
+        <hr class="divider" />
+        <p id="confirm-delete-message" class="confirm-delete-message"></p>
+        <div class="modal-actions">
+          <button type="button" id="confirm-delete-cancel-btn" class="button-ghost">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            id="confirm-delete-ok-btn"
+            class="button-primary button-danger-solid"
+          >
+            Sim, excluir
+          </button>
+        </div>
+      </div>
     </dialog>
 
     <script type="module" src="./js/main.js"></script>
