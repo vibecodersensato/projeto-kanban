@@ -14,6 +14,8 @@ Organizador visual individual de tarefas por etapa para projetos pessoais e trab
 - **Destaque de prazos e tema:** destaca cartões **Vencido**, **Vence hoje** e **Concluído** com cor, ícone e texto, além de alternar entre tema claro e tema escuro.
 - **Edição completa e etiquetas:** permite abrir um cartão para editar título, descrição (até 1.000 caracteres), prazo e até 5 etiquetas coloridas (com sugestão rápida das já usadas) ou excluí-lo com confirmação.
 - **Reordenação e busca:** permite reordenar cartões dentro da mesma coluna (arrastando ou por botões acessíveis) e filtrar o quadro por etiqueta ou texto.
+- **Múltiplos quadros e colunas:** permite gerenciar até 10 quadros independentes e personalizar de 1 a 8 colunas por quadro, com limite opcional por coluna e resumo de prazos.
+- **Arquivamento e cópia de segurança:** permite arquivar e restaurar cartões concluídos, além de exportar e restaurar todos os quadros em arquivo JSON.
 
 ## Tecnologias
 

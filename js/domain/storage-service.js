@@ -1,4 +1,6 @@
 import {
+  MAX_BOARDS,
+  MAX_COLUMNS_PER_BOARD,
   MAX_DESCRIPTION_LENGTH,
   MAX_TAGS_PER_CARD,
   MAX_TAG_NAME_LENGTH,
@@ -22,6 +24,44 @@ function isValidTag(tag) {
   );
 }
 
+function isValidCardShape(card, columnIds = null) {
+  if (
+    !card ||
+    typeof card !== 'object' ||
+    typeof card.id !== 'string' ||
+    typeof card.columnId !== 'string' ||
+    (columnIds && !columnIds.has(card.columnId)) ||
+    typeof card.title !== 'string' ||
+    card.title.trim().length === 0 ||
+    !(
+      card.dueDate === null ||
+      card.dueDate === undefined ||
+      (typeof card.dueDate === 'string' && isValidISODate(card.dueDate))
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    card.description !== undefined &&
+    (typeof card.description !== 'string' ||
+      card.description.length > MAX_DESCRIPTION_LENGTH)
+  ) {
+    return false;
+  }
+
+  if (
+    card.tags !== undefined &&
+    (!Array.isArray(card.tags) ||
+      card.tags.length > MAX_TAGS_PER_CARD ||
+      !card.tags.every(isValidTag))
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 /**
  * Valida se o objeto carregado corresponde à estrutura esperada do estado v1.
  * @param {unknown} candidate
@@ -36,7 +76,11 @@ export function isValidState(candidate) {
     return false;
   }
 
-  if (!Array.isArray(candidate.boards) || candidate.boards.length === 0) {
+  if (
+    !Array.isArray(candidate.boards) ||
+    candidate.boards.length === 0 ||
+    candidate.boards.length > MAX_BOARDS
+  ) {
     return false;
   }
 
@@ -52,8 +96,10 @@ export function isValidState(candidate) {
       !board ||
       typeof board.id !== 'string' ||
       typeof board.name !== 'string' ||
+      board.name.trim().length === 0 ||
       !Array.isArray(board.columns) ||
       board.columns.length === 0 ||
+      board.columns.length > MAX_COLUMNS_PER_BOARD ||
       !Array.isArray(board.cards)
     ) {
       return false;
@@ -64,59 +110,54 @@ export function isValidState(candidate) {
       if (!col || typeof col.id !== 'string' || typeof col.name !== 'string') {
         return false;
       }
+      if (
+        col.limit !== undefined &&
+        col.limit !== null &&
+        (!Number.isInteger(col.limit) || col.limit < 1)
+      ) {
+        return false;
+      }
       columnIds.add(col.id);
     }
 
-    return board.cards.every((card) => {
-      if (
-        !card ||
-        typeof card.id !== 'string' ||
-        typeof card.columnId !== 'string' ||
-        !columnIds.has(card.columnId) ||
-        typeof card.title !== 'string' ||
-        card.title.trim().length === 0 ||
-        !(
-          card.dueDate === null ||
-          card.dueDate === undefined ||
-          (typeof card.dueDate === 'string' && isValidISODate(card.dueDate))
-        )
-      ) {
-        return false;
-      }
+    if (!board.cards.every((card) => isValidCardShape(card, columnIds))) {
+      return false;
+    }
 
-      if (
-        card.description !== undefined &&
-        (typeof card.description !== 'string' ||
-          card.description.length > MAX_DESCRIPTION_LENGTH)
-      ) {
-        return false;
-      }
+    if (
+      board.archivedCards !== undefined &&
+      (!Array.isArray(board.archivedCards) ||
+        !board.archivedCards.every((card) => isValidCardShape(card, null)))
+    ) {
+      return false;
+    }
 
-      if (
-        card.tags !== undefined &&
-        (!Array.isArray(card.tags) ||
-          card.tags.length > MAX_TAGS_PER_CARD ||
-          !card.tags.every(isValidTag))
-      ) {
-        return false;
-      }
-
-      return true;
-    });
+    return true;
   });
 }
 
-function normalizeLoadedState(state) {
+function normalizeCard(card) {
+  return {
+    ...card,
+    description: typeof card.description === 'string' ? card.description : '',
+    dueDate: card.dueDate ?? null,
+    tags: Array.isArray(card.tags) ? card.tags : [],
+  };
+}
+
+export function normalizeLoadedState(state) {
   return {
     ...state,
     boards: state.boards.map((board) => ({
       ...board,
-      cards: board.cards.map((card) => ({
-        ...card,
-        description: typeof card.description === 'string' ? card.description : '',
-        dueDate: card.dueDate ?? null,
-        tags: Array.isArray(card.tags) ? card.tags : [],
+      columns: board.columns.map((col) => ({
+        ...col,
+        limit: col.limit ?? null,
       })),
+      cards: board.cards.map(normalizeCard),
+      archivedCards: Array.isArray(board.archivedCards)
+        ? board.archivedCards.map(normalizeCard)
+        : [],
     })),
   };
 }
@@ -220,6 +261,63 @@ export function saveState(storage, key = STORAGE_KEY, state) {
       ok: false,
       error:
         'Não foi possível salvar suas alterações no navegador. Libere espaço ou verifique as permissões de armazenamento.',
+    };
+  }
+}
+
+/**
+ * Serializa o estado completo em JSON formatado para cópia de segurança.
+ * @param {object} state
+ * @returns {{ ok: boolean, json?: string, error?: string }}
+ */
+export function exportBackupJSON(state) {
+  if (!isValidState(state)) {
+    return {
+      ok: false,
+      error: 'Não foi possível gerar a cópia de segurança: estado inválido.',
+    };
+  }
+  return {
+    ok: true,
+    json: JSON.stringify(normalizeLoadedState(state), null, 2),
+  };
+}
+
+/**
+ * Lê e valida um arquivo JSON de cópia de segurança antes de substituir o estado atual.
+ * @param {string} rawJson
+ * @returns {{ ok: boolean, state: object|null, error: string|null }}
+ */
+export function parseAndValidateBackup(rawJson) {
+  if (typeof rawJson !== 'string' || rawJson.trim() === '') {
+    return {
+      ok: false,
+      state: null,
+      error: 'O arquivo selecionado está vazio ou não é um JSON válido.',
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!isValidState(parsed)) {
+      return {
+        ok: false,
+        state: null,
+        error:
+          'Este arquivo não é uma cópia de segurança válida do Quadro Vivo. Seus dados atuais foram mantidos.',
+      };
+    }
+    return {
+      ok: true,
+      state: normalizeLoadedState(parsed),
+      error: null,
+    };
+  } catch {
+    return {
+      ok: false,
+      state: null,
+      error:
+        'Não foi possível ler o arquivo selecionado. Verifique se é um arquivo .json válido.',
     };
   }
 }

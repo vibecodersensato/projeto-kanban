@@ -3,6 +3,12 @@ export const MAX_DESCRIPTION_LENGTH = 1000;
 export const MAX_TAGS_PER_CARD = 5;
 export const MAX_TAG_NAME_LENGTH = 30;
 export const MAX_CARDS_PER_BOARD = 500;
+export const MAX_BOARDS = 10;
+export const MIN_BOARDS = 1;
+export const MAX_BOARD_NAME_LENGTH = 50;
+export const MAX_COLUMNS_PER_BOARD = 8;
+export const MIN_COLUMNS_PER_BOARD = 1;
+export const MAX_COLUMN_NAME_LENGTH = 50;
 
 export const TAG_COLORS = Object.freeze([
   'blue',
@@ -13,9 +19,9 @@ export const TAG_COLORS = Object.freeze([
 ]);
 
 export const DEFAULT_COLUMNS = Object.freeze([
-  { id: 'col-todo', name: 'A fazer' },
-  { id: 'col-doing', name: 'Fazendo' },
-  { id: 'col-done', name: 'Feito' },
+  { id: 'col-todo', name: 'A fazer', limit: null },
+  { id: 'col-doing', name: 'Fazendo', limit: null },
+  { id: 'col-done', name: 'Feito', limit: null },
 ]);
 
 /**
@@ -32,6 +38,7 @@ export function createDefaultState() {
         name: 'Meu Quadro',
         columns: DEFAULT_COLUMNS.map((col) => ({ ...col })),
         cards: [],
+        archivedCards: [],
       },
     ],
   };
@@ -50,6 +57,43 @@ export function getActiveBoard(state) {
     state.boards.find((board) => board.id === state.activeBoardId) ??
     state.boards[0]
   );
+}
+
+function validateEntityName(rawName, maxLength, label) {
+  if (typeof rawName !== 'string') {
+    return {
+      valid: false,
+      error: `Informe um nome para ${label} (1 a ${maxLength} caracteres).`,
+    };
+  }
+  const trimmed = rawName.trim();
+  if (trimmed.length === 0) {
+    return {
+      valid: false,
+      error: `O nome d${label} não pode ficar vazio.`,
+    };
+  }
+  if (trimmed.length > maxLength) {
+    return {
+      valid: false,
+      error: `O nome d${label} pode ter no máximo ${maxLength} caracteres.`,
+    };
+  }
+  return { valid: true, name: trimmed };
+}
+
+function normalizeColumnLimit(rawLimit) {
+  if (rawLimit === null || rawLimit === undefined || rawLimit === '') {
+    return { valid: true, limit: null };
+  }
+  const num = Number(rawLimit);
+  if (!Number.isInteger(num) || num < 1) {
+    return {
+      valid: false,
+      error: 'O limite da coluna deve ser um número inteiro maior ou igual a 1.',
+    };
+  }
+  return { valid: true, limit: num };
 }
 
 /**
@@ -194,11 +238,6 @@ export function isValidISODate(value) {
   );
 }
 
-/**
- * Gera um identificador único para entidades do quadro.
- * @param {string} prefix
- * @returns {string}
- */
 function generateEntityId(prefix = 'card') {
   if (
     typeof globalThis.crypto !== 'undefined' &&
@@ -209,12 +248,286 @@ function generateEntityId(prefix = 'card') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/**
- * Adiciona um novo cartão no quadro ativo, validando título, prazo e limite.
- * @param {object} state
- * @param {{ title: string, description?: string, dueDate?: string|null, columnId?: string|null, tags?: Array<object> }} input
- * @returns {{ ok: boolean, state?: object, card?: object, error?: string }}
- */
+// --- Gestão de quadros ---
+
+export function selectBoard(state, boardId) {
+  if (!state || !Array.isArray(state.boards)) {
+    return { ok: false, error: 'Estado inválido.' };
+  }
+  const exists = state.boards.some((b) => b.id === boardId);
+  if (!exists) {
+    return { ok: false, error: 'Quadro não encontrado.' };
+  }
+  return { ok: true, state: { ...state, activeBoardId: boardId } };
+}
+
+export function addBoard(state, rawName) {
+  if (!state || !Array.isArray(state.boards)) {
+    return { ok: false, error: 'Estado inválido.' };
+  }
+  if (state.boards.length >= MAX_BOARDS) {
+    return {
+      ok: false,
+      error: `Limite de ${MAX_BOARDS} quadros atingido.`,
+    };
+  }
+  const nameCheck = validateEntityName(rawName, MAX_BOARD_NAME_LENGTH, 'o quadro');
+  if (!nameCheck.valid) {
+    return { ok: false, error: nameCheck.error };
+  }
+
+  const newBoard = {
+    id: generateEntityId('board'),
+    name: nameCheck.name,
+    columns: DEFAULT_COLUMNS.map((col) => ({
+      ...col,
+      id: generateEntityId('col'),
+    })),
+    cards: [],
+    archivedCards: [],
+  };
+
+  return {
+    ok: true,
+    board: newBoard,
+    state: {
+      ...state,
+      activeBoardId: newBoard.id,
+      boards: [...state.boards, newBoard],
+    },
+  };
+}
+
+export function renameBoard(state, boardId, rawName) {
+  const nameCheck = validateEntityName(rawName, MAX_BOARD_NAME_LENGTH, 'o quadro');
+  if (!nameCheck.valid) {
+    return { ok: false, error: nameCheck.error };
+  }
+  const exists = state?.boards?.some((b) => b.id === boardId);
+  if (!exists) {
+    return { ok: false, error: 'Quadro não encontrado.' };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === boardId ? { ...b, name: nameCheck.name } : b,
+      ),
+    },
+  };
+}
+
+export function reorderBoard(state, boardId, direction) {
+  const boards = state?.boards ?? [];
+  const index = boards.findIndex((b) => b.id === boardId);
+  if (index === -1) {
+    return { ok: false, error: 'Quadro não encontrado.' };
+  }
+  const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= boards.length) {
+    return { ok: true, state };
+  }
+  const nextBoards = [...boards];
+  const [moved] = nextBoards.splice(index, 1);
+  nextBoards.splice(targetIndex, 0, moved);
+  return { ok: true, state: { ...state, boards: nextBoards } };
+}
+
+export function deleteBoard(state, boardId) {
+  const boards = state?.boards ?? [];
+  if (boards.length <= MIN_BOARDS) {
+    return {
+      ok: false,
+      error: 'Não é possível excluir o único quadro restante.',
+    };
+  }
+  if (!boards.some((b) => b.id === boardId)) {
+    return { ok: false, error: 'Quadro não encontrado.' };
+  }
+  const nextBoards = boards.filter((b) => b.id !== boardId);
+  const nextActiveId =
+    state.activeBoardId === boardId ? nextBoards[0].id : state.activeBoardId;
+  return {
+    ok: true,
+    state: {
+      ...state,
+      activeBoardId: nextActiveId,
+      boards: nextBoards,
+    },
+  };
+}
+
+// --- Gestão de colunas e limites ---
+
+export function addColumn(state, { name, limit = null }) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  if (board.columns.length >= MAX_COLUMNS_PER_BOARD) {
+    return {
+      ok: false,
+      error: `Limite de ${MAX_COLUMNS_PER_BOARD} colunas por quadro atingido.`,
+    };
+  }
+  const nameCheck = validateEntityName(name, MAX_COLUMN_NAME_LENGTH, 'a coluna');
+  if (!nameCheck.valid) {
+    return { ok: false, error: nameCheck.error };
+  }
+  const limitCheck = normalizeColumnLimit(limit);
+  if (!limitCheck.valid) {
+    return { ok: false, error: limitCheck.error };
+  }
+
+  const newCol = {
+    id: generateEntityId('col'),
+    name: nameCheck.name,
+    limit: limitCheck.limit,
+  };
+
+  return {
+    ok: true,
+    column: newCol,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id ? { ...b, columns: [...b.columns, newCol] } : b,
+      ),
+    },
+  };
+}
+
+export function renameColumn(state, columnId, rawName) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  if (!board.columns.some((c) => c.id === columnId)) {
+    return { ok: false, error: 'Coluna não encontrada.' };
+  }
+  const nameCheck = validateEntityName(rawName, MAX_COLUMN_NAME_LENGTH, 'a coluna');
+  if (!nameCheck.valid) {
+    return { ok: false, error: nameCheck.error };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id
+          ? {
+              ...b,
+              columns: b.columns.map((c) =>
+                c.id === columnId ? { ...c, name: nameCheck.name } : c,
+              ),
+            }
+          : b,
+      ),
+    },
+  };
+}
+
+export function setColumnLimit(state, columnId, rawLimit) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  if (!board.columns.some((c) => c.id === columnId)) {
+    return { ok: false, error: 'Coluna não encontrada.' };
+  }
+  const limitCheck = normalizeColumnLimit(rawLimit);
+  if (!limitCheck.valid) {
+    return { ok: false, error: limitCheck.error };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id
+          ? {
+              ...b,
+              columns: b.columns.map((c) =>
+                c.id === columnId ? { ...c, limit: limitCheck.limit } : c,
+              ),
+            }
+          : b,
+      ),
+    },
+  };
+}
+
+export function reorderColumn(state, columnId, direction) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  const index = board.columns.findIndex((c) => c.id === columnId);
+  if (index === -1) {
+    return { ok: false, error: 'Coluna não encontrada.' };
+  }
+  const isBack = direction === 'left' || direction === 'up';
+  const targetIndex = isBack ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= board.columns.length) {
+    return { ok: true, state };
+  }
+  const nextCols = [...board.columns];
+  const [moved] = nextCols.splice(index, 1);
+  nextCols.splice(targetIndex, 0, moved);
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id ? { ...b, columns: nextCols } : b,
+      ),
+    },
+  };
+}
+
+export function deleteColumn(state, columnId, { moveToColumnId = null } = {}) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  if (board.columns.length <= MIN_COLUMNS_PER_BOARD) {
+    return {
+      ok: false,
+      error: 'O quadro precisa ter pelo menos 1 coluna.',
+    };
+  }
+  if (!board.columns.some((c) => c.id === columnId)) {
+    return { ok: false, error: 'Coluna não encontrada.' };
+  }
+  if (
+    moveToColumnId &&
+    (moveToColumnId === columnId ||
+      !board.columns.some((c) => c.id === moveToColumnId))
+  ) {
+    return { ok: false, error: 'Coluna de destino inválida.' };
+  }
+
+  const nextCols = board.columns.filter((c) => c.id !== columnId);
+  const nextCards = moveToColumnId
+    ? board.cards.map((card) =>
+        card.columnId === columnId ? { ...card, columnId: moveToColumnId } : card,
+      )
+    : board.cards.filter((card) => card.columnId !== columnId);
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id ? { ...b, columns: nextCols, cards: nextCards } : b,
+      ),
+    },
+  };
+}
+
+// --- Cartões, prazos, arquivamento e filtros ---
+
 export function addCard(state, input) {
   const board = getActiveBoard(state);
   if (!board) {
@@ -286,13 +599,6 @@ export function addCard(state, input) {
   return { ok: true, state: nextState, card: newCard };
 }
 
-/**
- * Atualiza os dados de um cartão existente no quadro ativo.
- * @param {object} state
- * @param {string} cardId
- * @param {{ title?: string, description?: string, dueDate?: string|null, columnId?: string, tags?: Array<object> }} updates
- * @returns {{ ok: boolean, state?: object, card?: object, error?: string }}
- */
 export function updateCard(state, cardId, updates) {
   const board = getActiveBoard(state);
   if (!board) {
@@ -370,12 +676,6 @@ export function updateCard(state, cardId, updates) {
   return { ok: true, state: nextState, card: updatedCard };
 }
 
-/**
- * Exclui um cartão do quadro ativo.
- * @param {object} state
- * @param {string} cardId
- * @returns {{ ok: boolean, state?: object, error?: string }}
- */
 export function deleteCard(state, cardId) {
   const board = getActiveBoard(state);
   if (!board) {
@@ -402,13 +702,6 @@ export function deleteCard(state, cardId) {
   return { ok: true, state: nextState };
 }
 
-/**
- * Move um cartão existente para outra coluna do quadro ativo.
- * @param {object} state
- * @param {string} cardId
- * @param {string} targetColumnId
- * @returns {{ ok: boolean, state?: object, error?: string }}
- */
 export function moveCard(state, cardId, targetColumnId) {
   const board = getActiveBoard(state);
   if (!board) {
@@ -444,13 +737,6 @@ export function moveCard(state, cardId, targetColumnId) {
   return { ok: true, state: nextState };
 }
 
-/**
- * Reordena um cartão dentro da mesma coluna por direção ('up'|'down') ou índice alvo.
- * @param {object} state
- * @param {string} cardId
- * @param {{ direction?: 'up'|'down', targetIndex?: number }} options
- * @returns {{ ok: boolean, state?: object, error?: string }}
- */
 export function reorderCard(state, cardId, options = {}) {
   const board = getActiveBoard(state);
   if (!board) {
@@ -508,12 +794,94 @@ export function reorderCard(state, cardId, options = {}) {
   return { ok: true, state: nextState };
 }
 
-/**
- * Filtra cartões por texto (título ou descrição) e/ou por nome de etiqueta.
- * @param {Array<object>} cards
- * @param {{ query?: string, tagName?: string }} [criteria]
- * @returns {Array<object>}
- */
+export function archiveCard(state, cardId) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  const lastColumnId = board.columns[board.columns.length - 1]?.id ?? null;
+  const card = board.cards.find((c) => c.id === cardId);
+  if (!card) {
+    return { ok: false, error: 'Cartão não encontrado.' };
+  }
+  if (card.columnId !== lastColumnId) {
+    return {
+      ok: false,
+      error: 'Apenas cartões da última coluna podem ser arquivados.',
+    };
+  }
+
+  const archivedEntry = {
+    ...card,
+    archivedAt: getTodayISO(),
+  };
+  const existingArchived = Array.isArray(board.archivedCards)
+    ? board.archivedCards
+    : [];
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id
+          ? {
+              ...b,
+              cards: b.cards.filter((c) => c.id !== cardId),
+              archivedCards: [archivedEntry, ...existingArchived],
+            }
+          : b,
+      ),
+    },
+  };
+}
+
+export function restoreArchivedCard(state, cardId) {
+  const board = getActiveBoard(state);
+  if (!board) {
+    return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
+  }
+  const archivedList = Array.isArray(board.archivedCards)
+    ? board.archivedCards
+    : [];
+  const target = archivedList.find((c) => c.id === cardId);
+  if (!target) {
+    return { ok: false, error: 'Cartão arquivado não encontrado.' };
+  }
+  if (board.cards.length >= MAX_CARDS_PER_BOARD) {
+    return {
+      ok: false,
+      error: `Limite de ${MAX_CARDS_PER_BOARD} cartões ativos atingido.`,
+    };
+  }
+
+  const lastColumnId = board.columns[board.columns.length - 1]?.id;
+  const restoredCard = {
+    id: target.id,
+    columnId: lastColumnId,
+    title: target.title,
+    description: target.description ?? '',
+    dueDate: target.dueDate ?? null,
+    tags: Array.isArray(target.tags) ? target.tags : [],
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boards: state.boards.map((b) =>
+        b.id === board.id
+          ? {
+              ...b,
+              cards: [...b.cards, restoredCard],
+              archivedCards: archivedList.filter((c) => c.id !== cardId),
+            }
+          : b,
+      ),
+    },
+  };
+}
+
 export function filterCards(cards, criteria = {}) {
   if (!Array.isArray(cards)) {
     return [];
@@ -555,11 +923,6 @@ export function filterCards(cards, criteria = {}) {
   });
 }
 
-/**
- * Lista etiquetas únicas usadas nos cartões do quadro ativo, ordenadas pelo nome.
- * @param {object|null} board
- * @returns {Array<{ name: string, color: string }>}
- */
 export function getBoardTags(board) {
   if (!board || !Array.isArray(board.cards)) {
     return [];
@@ -589,11 +952,26 @@ export function getBoardTags(board) {
   );
 }
 
-/**
- * Retorna a data local atual no formato YYYY-MM-DD.
- * @param {Date} [date]
- * @returns {string}
- */
+export function getBoardDueSummary(board, todayISO) {
+  if (!board || !Array.isArray(board.cards) || !Array.isArray(board.columns)) {
+    return { overdueCount: 0, dueTodayCount: 0 };
+  }
+  const lastColumnId = board.columns[board.columns.length - 1]?.id ?? null;
+  let overdueCount = 0;
+  let dueTodayCount = 0;
+
+  for (const card of board.cards) {
+    const status = getDueStatus(card, todayISO, lastColumnId);
+    if (status === 'overdue') {
+      overdueCount += 1;
+    } else if (status === 'due-today') {
+      dueTodayCount += 1;
+    }
+  }
+
+  return { overdueCount, dueTodayCount };
+}
+
 export function getTodayISO(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -601,13 +979,6 @@ export function getTodayISO(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-/**
- * Calcula o status de prazo de um cartão em relação à data atual e última coluna.
- * @param {object} card
- * @param {string} todayISO
- * @param {string|null|undefined} lastColumnId
- * @returns {'none'|'done'|'overdue'|'due-today'|'scheduled'}
- */
 export function getDueStatus(card, todayISO, lastColumnId) {
   if (!card || !card.dueDate) {
     return 'none';
@@ -628,11 +999,6 @@ export function getDueStatus(card, todayISO, lastColumnId) {
   return 'scheduled';
 }
 
-/**
- * Formata uma data ISO YYYY-MM-DD para o padrão brasileiro DD/MM/AAAA.
- * @param {string|null|undefined} isoDate
- * @returns {string}
- */
 export function formatDueDateBR(isoDate) {
   if (
     !isoDate ||

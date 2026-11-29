@@ -33,6 +33,18 @@
       </div>
 
       <div class="app-actions">
+        <button type="button" id="manage-boards-btn" class="button-ghost">
+          Meus quadros
+        </button>
+        <button type="button" id="manage-columns-btn" class="button-ghost">
+          Colunas
+        </button>
+        <button type="button" id="archive-btn" class="button-ghost">
+          Arquivados (0)
+        </button>
+        <button type="button" id="help-btn" class="button-ghost">
+          Ajuda
+        </button>
         <button
           type="button"
           id="theme-toggle-btn"
@@ -47,7 +59,7 @@
       </div>
     </header>
 
-    <section class="board-toolbar" aria-label="Busca e filtro do quadro">
+    <section class="board-toolbar" aria-label="Busca, filtro e resumo de prazos">
       <div class="toolbar-field">
         <label for="search-input" class="form-label">Buscar cartões</label>
         <input
@@ -64,6 +76,17 @@
         <select id="tag-filter-select" class="input-field">
           <option value="">Todas as etiquetas</option>
         </select>
+      </div>
+
+      <div id="due-summary-bar" class="due-summary-bar" aria-label="Resumo de prazos">
+        <span id="summary-overdue-badge" class="badge-overdue">
+          <span aria-hidden="true">⚠</span>
+          <span id="summary-overdue-text">Vencidos: 0</span>
+        </span>
+        <span id="summary-today-badge" class="badge-due-today">
+          <span aria-hidden="true">●</span>
+          <span id="summary-today-text">Vencem hoje: 0</span>
+        </span>
       </div>
 
       <div class="toolbar-actions">
@@ -116,6 +139,7 @@
       <div id="board-columns" class="board-columns"></div>
     </main>
 
+    <!-- Novo cartão -->
     <dialog id="card-dialog" class="modal-dialog" aria-labelledby="card-dialog-title">
       <form id="card-form" class="modal-form" novalidate>
         <div class="modal-header">
@@ -187,6 +211,7 @@
       </form>
     </dialog>
 
+    <!-- Detalhes e edição do cartão -->
     <dialog
       id="edit-card-dialog"
       class="modal-dialog modal-dialog-wide"
@@ -292,9 +317,14 @@
         <hr class="divider" />
 
         <div class="modal-actions modal-actions-split">
-          <button type="button" id="delete-card-btn" class="button-ghost button-danger">
-            Excluir cartão
-          </button>
+          <div class="modal-actions-right">
+            <button type="button" id="delete-card-btn" class="button-ghost button-danger">
+              Excluir cartão
+            </button>
+            <button type="button" id="archive-card-btn" class="button-ghost" hidden>
+              Arquivar
+            </button>
+          </div>
           <div class="modal-actions-right">
             <button type="button" id="edit-card-cancel-btn" class="button-ghost">
               Cancelar
@@ -307,6 +337,7 @@
       </form>
     </dialog>
 
+    <!-- Confirmação de exclusão de cartão -->
     <dialog
       id="confirm-delete-dialog"
       class="modal-dialog"
@@ -330,6 +361,246 @@
             Sim, excluir
           </button>
         </div>
+      </div>
+    </dialog>
+
+    <!-- Meus quadros e cópia de segurança -->
+    <dialog
+      id="boards-dialog"
+      class="modal-dialog modal-dialog-wide"
+      aria-labelledby="boards-dialog-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="boards-dialog-title" class="modal-title">Meus quadros</h2>
+          <button
+            type="button"
+            id="boards-close-btn"
+            class="button-ghost modal-close-btn"
+            aria-label="Fechar janela de quadros"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <div
+          id="boards-error"
+          class="alert-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <form id="new-board-form" class="inline-create-form" novalidate>
+          <div class="form-group inline-create-field">
+            <label for="new-board-name-input" class="form-label">
+              Novo quadro (até 10 quadros)
+            </label>
+            <input
+              type="text"
+              id="new-board-name-input"
+              class="input-field"
+              maxlength="55"
+              placeholder="Ex.: Site do Cliente"
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" id="create-board-btn" class="button-primary">
+            + Criar quadro
+          </button>
+        </form>
+
+        <div id="boards-list" class="manage-list"></div>
+
+        <hr class="divider" />
+
+        <section class="backup-section" aria-label="Cópia de segurança">
+          <h3 class="backup-title">Cópia de segurança</h3>
+          <p class="text-muted form-hint">
+            Salve todos os seus quadros em um arquivo no computador ou restaure a partir de uma cópia anterior.
+          </p>
+          <div class="backup-actions">
+            <button type="button" id="export-backup-btn" class="button-accent">
+              Exportar cópia (.json)
+            </button>
+            <label for="import-backup-input" class="button-ghost backup-file-label">
+              Restaurar cópia (.json)
+            </label>
+            <input
+              type="file"
+              id="import-backup-input"
+              accept=".json,application/json"
+              class="visually-hidden"
+            />
+          </div>
+          <div id="backup-feedback" class="text-muted form-hint"></div>
+        </section>
+      </div>
+    </dialog>
+
+    <!-- Confirmação de restauração de cópia de segurança -->
+    <dialog
+      id="confirm-restore-dialog"
+      class="modal-dialog"
+      aria-labelledby="confirm-restore-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="confirm-restore-title" class="modal-title">Restaurar cópia de segurança?</h2>
+        </div>
+        <hr class="divider" />
+        <p id="confirm-restore-message" class="confirm-delete-message">
+          Esta ação substituirá todos os quadros e cartões atuais pelos dados do arquivo selecionado.
+        </p>
+        <div class="modal-actions">
+          <button type="button" id="confirm-restore-cancel-btn" class="button-ghost">
+            Cancelar
+          </button>
+          <button type="button" id="confirm-restore-ok-btn" class="button-primary">
+            Sim, substituir dados
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Gerenciar colunas -->
+    <dialog
+      id="columns-dialog"
+      class="modal-dialog modal-dialog-wide"
+      aria-labelledby="columns-dialog-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="columns-dialog-title" class="modal-title">Gerenciar colunas</h2>
+          <button
+            type="button"
+            id="columns-close-btn"
+            class="button-ghost modal-close-btn"
+            aria-label="Fechar janela de colunas"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <div
+          id="columns-error"
+          class="alert-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <form id="new-column-form" class="inline-create-form" novalidate>
+          <div class="form-group inline-create-field">
+            <label for="new-column-name-input" class="form-label">
+              Nova coluna (1 a 8 por quadro)
+            </label>
+            <input
+              type="text"
+              id="new-column-name-input"
+              class="input-field"
+              maxlength="55"
+              placeholder="Ex.: Em revisão"
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-group inline-limit-field">
+            <label for="new-column-limit-input" class="form-label">Limite (opcional)</label>
+            <input
+              type="number"
+              id="new-column-limit-input"
+              class="input-field"
+              min="1"
+              placeholder="Sem limite"
+            />
+          </div>
+          <button type="submit" id="create-column-btn" class="button-primary">
+            + Adicionar coluna
+          </button>
+        </form>
+
+        <div id="columns-list" class="manage-list"></div>
+
+        <div id="column-delete-panel" class="column-delete-panel" hidden>
+          <p id="column-delete-prompt" class="confirm-delete-message"></p>
+          <div class="form-group">
+            <label for="column-delete-target-select" class="form-label">
+              O que fazer com os cartões desta coluna?
+            </label>
+            <select id="column-delete-target-select" class="input-field"></select>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="column-delete-cancel-btn" class="button-ghost">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              id="column-delete-confirm-btn"
+              class="button-primary button-danger-solid"
+            >
+              Confirmar exclusão
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Arquivados -->
+    <dialog
+      id="archive-dialog"
+      class="modal-dialog modal-dialog-wide"
+      aria-labelledby="archive-dialog-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="archive-dialog-title" class="modal-title">Cartões arquivados</h2>
+          <button
+            type="button"
+            id="archive-close-btn"
+            class="button-ghost modal-close-btn"
+            aria-label="Fechar arquivados"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <div id="archive-list" class="manage-list"></div>
+      </div>
+    </dialog>
+
+    <!-- Ajuda e acessibilidade -->
+    <dialog
+      id="help-dialog"
+      class="modal-dialog modal-dialog-wide"
+      aria-labelledby="help-dialog-title"
+    >
+      <div class="modal-form">
+        <div class="modal-header">
+          <h2 id="help-dialog-title" class="modal-title">Ajuda e acessibilidade</h2>
+          <button
+            type="button"
+            id="help-close-btn"
+            class="button-ghost modal-close-btn"
+            aria-label="Fechar ajuda"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <ul class="help-list">
+          <li><strong>Navegar sem mouse:</strong> use <code>Tab</code> para avançar entre botões, campos e cartões, e <code>Enter</code> ou <code>Espaço</code> para acionar.</li>
+          <li><strong>Mover cartões sem arrastar:</strong> use a lista <strong>Mover para:</strong> em cada cartão para enviar diretamente para qualquer coluna.</li>
+          <li><strong>Reordenar na coluna:</strong> use os botões <code>↑</code> e <code>↓</code> em cada cartão ou arraste para cima e para baixo.</li>
+          <li><strong>Seus dados ficam no aparelho:</strong> nada é enviado para servidores externos. Use <strong>Meus quadros → Exportar cópia</strong> para guardar um arquivo de segurança.</li>
+        </ul>
       </div>
     </dialog>
 

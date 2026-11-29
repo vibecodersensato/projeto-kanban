@@ -1,22 +1,37 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAX_BOARDS,
   MAX_CARDS_PER_BOARD,
+  MAX_COLUMNS_PER_BOARD,
   MAX_DESCRIPTION_LENGTH,
   MAX_TAGS_PER_CARD,
   MAX_TAG_NAME_LENGTH,
   MAX_TITLE_LENGTH,
+  addBoard,
   addCard,
+  addColumn,
+  archiveCard,
   createDefaultState,
+  deleteBoard,
   deleteCard,
+  deleteColumn,
   filterCards,
   formatDueDateBR,
   getActiveBoard,
+  getBoardDueSummary,
   getBoardTags,
   getDueStatus,
   getTodayISO,
   moveCard,
+  renameBoard,
+  renameColumn,
+  reorderBoard,
   reorderCard,
+  reorderColumn,
+  restoreArchivedCard,
+  selectBoard,
+  setColumnLimit,
   updateCard,
 } from '../js/domain/board-service.js';
 
@@ -273,5 +288,106 @@ describe('board-service', () => {
       tagName: 'Cliente Alpha',
     });
     assert.equal(combinedEmpty.length, 0);
+  });
+
+  it('gerencia até 10 quadros independentes e impede apagar o último quadro', () => {
+    let state = createDefaultState();
+    const firstId = state.boards[0].id;
+
+    assert.equal(deleteBoard(state, firstId).ok, false);
+
+    for (let i = 2; i <= MAX_BOARDS; i += 1) {
+      const res = addBoard(state, `Projeto ${i}`);
+      assert.equal(res.ok, true);
+      state = res.state;
+    }
+
+    assert.equal(state.boards.length, MAX_BOARDS);
+    assert.equal(addBoard(state, 'Projeto 11').ok, false);
+
+    const renamed = renameBoard(state, firstId, 'Projeto Principal');
+    assert.equal(renamed.ok, true);
+    assert.equal(renamed.state.boards[0].name, 'Projeto Principal');
+
+    const reordered = reorderBoard(renamed.state, firstId, 'down');
+    assert.equal(reordered.ok, true);
+    assert.equal(reordered.state.boards[1].id, firstId);
+
+    const selected = selectBoard(reordered.state, firstId);
+    assert.equal(selected.ok, true);
+    assert.equal(selected.state.activeBoardId, firstId);
+
+    const deleted = deleteBoard(selected.state, firstId);
+    assert.equal(deleted.ok, true);
+    assert.equal(deleted.state.boards.length, MAX_BOARDS - 1);
+  });
+
+  it('gerencia colunas de 1 a 8, limites WIP, realocação na exclusão e resumo de prazos', () => {
+    let state = createDefaultState();
+    for (let i = 4; i <= MAX_COLUMNS_PER_BOARD; i += 1) {
+      const res = addColumn(state, { name: `Etapa ${i}`, limit: 2 });
+      assert.equal(res.ok, true);
+      state = res.state;
+    }
+    assert.equal(addColumn(state, { name: 'Etapa 9' }).ok, false);
+
+    const board = getActiveBoard(state);
+    const col4Id = board.columns[3].id;
+    state = renameColumn(state, col4Id, 'Em revisão').state;
+    state = setColumnLimit(state, col4Id, 3).state;
+    state = reorderColumn(state, col4Id, 'left').state;
+    assert.equal(getActiveBoard(state).columns[2].name, 'Em revisão');
+
+    const cardInCol4 = addCard(state, {
+      title: 'Item em revisão',
+      columnId: col4Id,
+      dueDate: '2026-03-09',
+    });
+    state = cardInCol4.state;
+    state = addCard(state, {
+      title: 'Item de hoje',
+      columnId: 'col-todo',
+      dueDate: '2026-03-10',
+    }).state;
+
+    const summary = getBoardDueSummary(getActiveBoard(state), '2026-03-10');
+    assert.equal(summary.overdueCount, 1);
+    assert.equal(summary.dueTodayCount, 1);
+
+    const movedOnDelete = deleteColumn(state, col4Id, {
+      moveToColumnId: 'col-doing',
+    });
+    assert.equal(movedOnDelete.ok, true);
+    assert.equal(
+      getActiveBoard(movedOnDelete.state).cards.some(
+        (c) => c.id === cardInCol4.card.id && c.columnId === 'col-doing',
+      ),
+      true,
+    );
+  });
+
+  it('arquiva cartões apenas da última coluna e restaura para a última coluna atual', () => {
+    let state = createDefaultState();
+    const cTodo = addCard(state, { title: 'Na fila', columnId: 'col-todo' });
+    state = cTodo.state;
+    assert.equal(archiveCard(state, cTodo.card.id).ok, false);
+
+    const cDone = addCard(state, { title: 'Entregue', columnId: 'col-done' });
+    state = cDone.state;
+    const archived = archiveCard(state, cDone.card.id);
+    assert.equal(archived.ok, true);
+    assert.equal(getActiveBoard(archived.state).cards.length, 1);
+    assert.equal(getActiveBoard(archived.state).archivedCards.length, 1);
+
+    const withNewLastCol = addColumn(archived.state, { name: 'Finalizado' });
+    const restored = restoreArchivedCard(withNewLastCol.state, cDone.card.id);
+    assert.equal(restored.ok, true);
+
+    const boardAfter = getActiveBoard(restored.state);
+    const restoredCard = boardAfter.cards.find((c) => c.id === cDone.card.id);
+    assert.equal(
+      restoredCard.columnId,
+      boardAfter.columns[boardAfter.columns.length - 1].id,
+    );
   });
 });

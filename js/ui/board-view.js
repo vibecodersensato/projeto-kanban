@@ -300,6 +300,12 @@ export function renderBoard({
     section.dataset.columnId = col.id;
     section.setAttribute('aria-label', `Coluna ${col.name}`);
 
+    const isWipExceeded =
+      typeof col.limit === 'number' && allColCards.length > col.limit;
+    if (isWipExceeded) {
+      section.classList.add('is-wip-exceeded');
+    }
+
     if (col.id !== activeMobileColumnId) {
       section.classList.add('is-mobile-hidden');
     }
@@ -336,9 +342,11 @@ export function renderBoard({
 
     const countBadge = document.createElement('span');
     countBadge.className = 'column-count';
-    countBadge.textContent = hasActiveFilter
+    const baseCount = hasActiveFilter
       ? `${visibleColCards.length}/${allColCards.length}`
       : String(allColCards.length);
+    countBadge.textContent =
+      typeof col.limit === 'number' ? `${baseCount} · máx ${col.limit}` : baseCount;
     countBadge.setAttribute(
       'aria-label',
       hasActiveFilter
@@ -348,6 +356,14 @@ export function renderBoard({
 
     header.append(title, countBadge);
     section.appendChild(header);
+
+    if (isWipExceeded) {
+      const wipAlert = document.createElement('div');
+      wipAlert.className = 'column-wip-alert';
+      wipAlert.setAttribute('role', 'status');
+      wipAlert.textContent = `⚠ Limite excedido (${allColCards.length}/${col.limit})`;
+      section.appendChild(wipAlert);
+    }
 
     const cardsList = document.createElement('div');
     cardsList.className = 'column-cards';
