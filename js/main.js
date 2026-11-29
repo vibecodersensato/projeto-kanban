@@ -4,22 +4,42 @@ import {
   MAX_TAG_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   TAG_COLORS,
+  addBoard,
   addCard,
+  addColumn,
+  archiveCard,
+  deleteBoard,
   deleteCard,
+  deleteColumn,
   filterCards,
   getActiveBoard,
+  getBoardDueSummary,
   getBoardTags,
   getTodayISO,
   moveCard,
+  renameBoard,
+  renameColumn,
+  reorderBoard,
   reorderCard,
+  reorderColumn,
+  restoreArchivedCard,
+  selectBoard,
+  setColumnLimit,
   updateCard,
 } from './domain/board-service.js';
 import {
   STORAGE_KEY,
+  exportBackupJSON,
   loadState,
+  parseAndValidateBackup,
   saveState,
 } from './domain/storage-service.js';
 import { renderBoard } from './ui/board-view.js';
+import {
+  renderArchiveList,
+  renderBoardsList,
+  renderColumnsList,
+} from './ui/modals-view.js';
 import { initTheme } from './ui/theme-service.js';
 
 const TAG_COLOR_LABELS = Object.freeze({
@@ -32,10 +52,16 @@ const TAG_COLOR_LABELS = Object.freeze({
 
 const elements = {
   subtitle: document.getElementById('board-subtitle'),
+  manageBoardsBtn: document.getElementById('manage-boards-btn'),
+  manageColumnsBtn: document.getElementById('manage-columns-btn'),
+  archiveBtn: document.getElementById('archive-btn'),
+  helpBtn: document.getElementById('help-btn'),
   themeToggleBtn: document.getElementById('theme-toggle-btn'),
   newCardBtn: document.getElementById('new-card-btn'),
   searchInput: document.getElementById('search-input'),
   tagFilterSelect: document.getElementById('tag-filter-select'),
+  summaryOverdueText: document.getElementById('summary-overdue-text'),
+  summaryTodayText: document.getElementById('summary-today-text'),
   clearFiltersBtn: document.getElementById('clear-filters-btn'),
   reorderPausedHint: document.getElementById('reorder-paused-hint'),
   filterEmptyBanner: document.getElementById('filter-empty-banner'),
@@ -73,10 +99,40 @@ const elements = {
   editCardCloseBtn: document.getElementById('edit-card-close-btn'),
   editCardCancelBtn: document.getElementById('edit-card-cancel-btn'),
   deleteCardBtn: document.getElementById('delete-card-btn'),
+  archiveCardBtn: document.getElementById('archive-card-btn'),
   confirmDeleteDialog: document.getElementById('confirm-delete-dialog'),
   confirmDeleteMessage: document.getElementById('confirm-delete-message'),
   confirmDeleteCancelBtn: document.getElementById('confirm-delete-cancel-btn'),
   confirmDeleteOkBtn: document.getElementById('confirm-delete-ok-btn'),
+  boardsDialog: document.getElementById('boards-dialog'),
+  boardsCloseBtn: document.getElementById('boards-close-btn'),
+  boardsError: document.getElementById('boards-error'),
+  newBoardForm: document.getElementById('new-board-form'),
+  newBoardNameInput: document.getElementById('new-board-name-input'),
+  boardsList: document.getElementById('boards-list'),
+  exportBackupBtn: document.getElementById('export-backup-btn'),
+  importBackupInput: document.getElementById('import-backup-input'),
+  backupFeedback: document.getElementById('backup-feedback'),
+  confirmRestoreDialog: document.getElementById('confirm-restore-dialog'),
+  confirmRestoreCancelBtn: document.getElementById('confirm-restore-cancel-btn'),
+  confirmRestoreOkBtn: document.getElementById('confirm-restore-ok-btn'),
+  columnsDialog: document.getElementById('columns-dialog'),
+  columnsCloseBtn: document.getElementById('columns-close-btn'),
+  columnsError: document.getElementById('columns-error'),
+  newColumnForm: document.getElementById('new-column-form'),
+  newColumnNameInput: document.getElementById('new-column-name-input'),
+  newColumnLimitInput: document.getElementById('new-column-limit-input'),
+  columnsList: document.getElementById('columns-list'),
+  columnDeletePanel: document.getElementById('column-delete-panel'),
+  columnDeletePrompt: document.getElementById('column-delete-prompt'),
+  columnDeleteTargetSelect: document.getElementById('column-delete-target-select'),
+  columnDeleteCancelBtn: document.getElementById('column-delete-cancel-btn'),
+  columnDeleteConfirmBtn: document.getElementById('column-delete-confirm-btn'),
+  archiveDialog: document.getElementById('archive-dialog'),
+  archiveCloseBtn: document.getElementById('archive-close-btn'),
+  archiveList: document.getElementById('archive-list'),
+  helpDialog: document.getElementById('help-dialog'),
+  helpCloseBtn: document.getElementById('help-close-btn'),
 };
 
 function getSafeLocalStorage() {
@@ -97,6 +153,9 @@ let filterTagName = '';
 let editingCardId = null;
 let draftTags = [];
 let selectedTagColor = TAG_COLORS[0];
+let pendingRestoreState = null;
+let pendingDeleteColumnId = null;
+let pendingDeleteAction = null;
 
 function showGlobalAlert(message) {
   if (!message) {
@@ -290,6 +349,8 @@ function openCardDetailsModal(cardId) {
     return;
   }
 
+  const lastColumnId = board.columns[board.columns.length - 1]?.id ?? null;
+
   editingCardId = card.id;
   draftTags = Array.isArray(card.tags) ? card.tags.map((t) => ({ ...t })) : [];
   selectedTagColor = TAG_COLORS[0];
@@ -300,6 +361,7 @@ function openCardDetailsModal(cardId) {
   elements.newTagNameInput.value = '';
   elements.tagHelperText.textContent = '';
   elements.tagHelperText.classList.remove('is-error');
+  elements.archiveCardBtn.hidden = card.columnId !== lastColumnId;
 
   populateColumnSelect(elements.editCardColumnSelect, card.columnId);
   showDialogError(elements.editCardError, null);
@@ -323,8 +385,18 @@ function openCardDetailsModal(cardId) {
   elements.editCardTitleInput.focus();
 }
 
-function syncFilterControls() {
+function syncToolbarAndSummary() {
   const board = getActiveBoard(appState);
+  const todayISO = getTodayISO();
+  const { overdueCount, dueTodayCount } = getBoardDueSummary(board, todayISO);
+  elements.summaryOverdueText.textContent = `Vencidos: ${overdueCount}`;
+  elements.summaryTodayText.textContent = `Vencem hoje: ${dueTodayCount}`;
+
+  const archivedCount = Array.isArray(board?.archivedCards)
+    ? board.archivedCards.length
+    : 0;
+  elements.archiveBtn.textContent = `Arquivados (${archivedCount})`;
+
   const boardTags = getBoardTags(board);
   const currentTagLower = filterTagName.toLowerCase();
 
@@ -373,6 +445,13 @@ function clearFilters() {
 }
 
 function persistAndRender() {
+  const board = getActiveBoard(appState);
+  if (
+    board &&
+    !board.columns.some((col) => col.id === activeMobileColumnId)
+  ) {
+    activeMobileColumnId = board.columns[0]?.id ?? '';
+  }
   const saved = saveState(storage, STORAGE_KEY, appState);
   if (!saved.ok) {
     showGlobalAlert(saved.error);
@@ -400,9 +479,163 @@ function handleReorderCard(cardId, options) {
   persistAndRender();
 }
 
+function refreshBoardsDialog() {
+  showDialogError(elements.boardsError, null);
+  renderBoardsList({
+    container: elements.boardsList,
+    boards: appState.boards,
+    activeBoardId: appState.activeBoardId,
+    onSelectBoard: (boardId) => {
+      const res = selectBoard(appState, boardId);
+      if (!res.ok) {
+        showDialogError(elements.boardsError, res.error);
+        return;
+      }
+      appState = res.state;
+      activeMobileColumnId = getActiveBoard(appState)?.columns[0]?.id ?? '';
+      clearFilters();
+      persistAndRender();
+      refreshBoardsDialog();
+    },
+    onRenameBoard: (boardId, name) => {
+      const res = renameBoard(appState, boardId, name);
+      if (!res.ok) {
+        showDialogError(elements.boardsError, res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshBoardsDialog();
+    },
+    onReorderBoard: (boardId, direction) => {
+      const res = reorderBoard(appState, boardId, direction);
+      if (!res.ok) {
+        showDialogError(elements.boardsError, res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshBoardsDialog();
+    },
+    onDeleteBoard: (board) => {
+      pendingDeleteAction = () => {
+        const res = deleteBoard(appState, board.id);
+        if (!res.ok) {
+          showDialogError(elements.boardsError, res.error);
+          return;
+        }
+        appState = res.state;
+        activeMobileColumnId = getActiveBoard(appState)?.columns[0]?.id ?? '';
+        persistAndRender();
+        refreshBoardsDialog();
+      };
+      elements.confirmDeleteMessage.textContent = `Tem certeza que deseja excluir o quadro "${board.name}" e todos os seus cartões?`;
+      openDialog(elements.confirmDeleteDialog);
+    },
+  });
+}
+
+function refreshColumnsDialog() {
+  const board = getActiveBoard(appState);
+  showDialogError(elements.columnsError, null);
+  elements.columnDeletePanel.hidden = true;
+  pendingDeleteColumnId = null;
+
+  renderColumnsList({
+    container: elements.columnsList,
+    board,
+    onRenameColumn: (colId, name) => {
+      const res = renameColumn(appState, colId, name);
+      if (!res.ok) {
+        showDialogError(elements.columnsError, res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshColumnsDialog();
+    },
+    onSetColumnLimit: (colId, limitVal) => {
+      const res = setColumnLimit(appState, colId, limitVal);
+      if (!res.ok) {
+        showDialogError(elements.columnsError, res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshColumnsDialog();
+    },
+    onReorderColumn: (colId, dir) => {
+      const res = reorderColumn(appState, colId, dir);
+      if (!res.ok) {
+        showDialogError(elements.columnsError, res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshColumnsDialog();
+    },
+    onRequestDeleteColumn: (col) => {
+      const activeBoard = getActiveBoard(appState);
+      const colCardsCount = activeBoard.cards.filter(
+        (c) => c.columnId === col.id,
+      ).length;
+      if (colCardsCount === 0) {
+        const res = deleteColumn(appState, col.id);
+        if (!res.ok) {
+          showDialogError(elements.columnsError, res.error);
+          return;
+        }
+        appState = res.state;
+        persistAndRender();
+        refreshColumnsDialog();
+        return;
+      }
+
+      pendingDeleteColumnId = col.id;
+      elements.columnDeletePrompt.textContent = `A coluna "${col.name}" possui ${colCardsCount} cartão(ões).`;
+      elements.columnDeleteTargetSelect.innerHTML = '';
+
+      for (const other of activeBoard.columns) {
+        if (other.id === col.id) {
+          continue;
+        }
+        const opt = document.createElement('option');
+        opt.value = other.id;
+        opt.textContent = `Mover cartões para "${other.name}"`;
+        elements.columnDeleteTargetSelect.appendChild(opt);
+      }
+
+      const deleteAllOpt = document.createElement('option');
+      deleteAllOpt.value = '__DELETE_ALL__';
+      deleteAllOpt.textContent = 'Apagar os cartões junto com a coluna';
+      elements.columnDeleteTargetSelect.appendChild(deleteAllOpt);
+
+      elements.columnDeletePanel.hidden = false;
+    },
+  });
+}
+
+function refreshArchiveDialog() {
+  const board = getActiveBoard(appState);
+  renderArchiveList({
+    container: elements.archiveList,
+    archivedCards: board?.archivedCards ?? [],
+    onRestoreCard: (cardId) => {
+      const res = restoreArchivedCard(appState, cardId);
+      if (!res.ok) {
+        showGlobalAlert(res.error);
+        return;
+      }
+      appState = res.state;
+      persistAndRender();
+      refreshArchiveDialog();
+    },
+  });
+}
+
 function render() {
   const board = getActiveBoard(appState);
-  syncFilterControls();
+  syncToolbarAndSummary();
   renderBoard({
     board,
     todayISO: getTodayISO(),
@@ -550,35 +783,199 @@ elements.editCardForm.addEventListener('submit', (event) => {
   persistAndRender();
 });
 
-// Exclusão com confirmação
+// Arquivar cartão da última coluna
+elements.archiveCardBtn.addEventListener('click', () => {
+  if (!editingCardId) {
+    return;
+  }
+  const result = archiveCard(appState, editingCardId);
+  if (!result.ok) {
+    showDialogError(elements.editCardError, result.error);
+    return;
+  }
+  appState = result.state;
+  editingCardId = null;
+  closeDialog(elements.editCardDialog);
+  persistAndRender();
+});
+
+// Exclusão com confirmação (cartão ou quadro)
 elements.deleteCardBtn.addEventListener('click', () => {
   const board = getActiveBoard(appState);
   const card = board?.cards.find((c) => c.id === editingCardId);
   if (!card) {
     return;
   }
+  pendingDeleteAction = () => {
+    const result = deleteCard(appState, card.id);
+    if (!result.ok) {
+      showGlobalAlert(result.error);
+      return;
+    }
+    appState = result.state;
+    editingCardId = null;
+    closeDialog(elements.editCardDialog);
+    persistAndRender();
+  };
   elements.confirmDeleteMessage.textContent = `Tem certeza que deseja excluir o cartão "${card.title}"? Esta ação não pode ser desfeita.`;
   openDialog(elements.confirmDeleteDialog);
 });
 
 elements.confirmDeleteCancelBtn.addEventListener('click', () => {
+  pendingDeleteAction = null;
   closeDialog(elements.confirmDeleteDialog);
 });
 
 elements.confirmDeleteOkBtn.addEventListener('click', () => {
-  if (!editingCardId) {
-    return;
-  }
-  const result = deleteCard(appState, editingCardId);
-  if (!result.ok) {
-    showGlobalAlert(result.error);
-    return;
-  }
-  appState = result.state;
-  editingCardId = null;
+  const action = pendingDeleteAction;
+  pendingDeleteAction = null;
   closeDialog(elements.confirmDeleteDialog);
-  closeDialog(elements.editCardDialog);
-  persistAndRender();
+  if (typeof action === 'function') {
+    action();
+  }
 });
+
+// Meus quadros e backup JSON
+elements.manageBoardsBtn.addEventListener('click', () => {
+  elements.backupFeedback.textContent = '';
+  refreshBoardsDialog();
+  openDialog(elements.boardsDialog);
+});
+elements.boardsCloseBtn.addEventListener('click', () =>
+  closeDialog(elements.boardsDialog),
+);
+
+elements.newBoardForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const res = addBoard(appState, elements.newBoardNameInput.value);
+  if (!res.ok) {
+    showDialogError(elements.boardsError, res.error);
+    return;
+  }
+  elements.newBoardNameInput.value = '';
+  appState = res.state;
+  activeMobileColumnId = getActiveBoard(appState)?.columns[0]?.id ?? '';
+  clearFilters();
+  persistAndRender();
+  refreshBoardsDialog();
+});
+
+elements.exportBackupBtn.addEventListener('click', () => {
+  const exported = exportBackupJSON(appState);
+  if (!exported.ok) {
+    showDialogError(elements.boardsError, exported.error);
+    return;
+  }
+  const blob = new Blob([exported.json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `quadro-vivo-backup-${getTodayISO()}.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+  elements.backupFeedback.textContent =
+    'Cópia de segurança gerada e baixada com sucesso.';
+});
+
+elements.importBackupInput.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) {
+    return;
+  }
+
+  const content = await file.text();
+  const parsed = parseAndValidateBackup(content);
+  if (!parsed.ok) {
+    showDialogError(elements.boardsError, parsed.error);
+    return;
+  }
+
+  pendingRestoreState = parsed.state;
+  openDialog(elements.confirmRestoreDialog);
+});
+
+elements.confirmRestoreCancelBtn.addEventListener('click', () => {
+  pendingRestoreState = null;
+  closeDialog(elements.confirmRestoreDialog);
+});
+
+elements.confirmRestoreOkBtn.addEventListener('click', () => {
+  if (!pendingRestoreState) {
+    return;
+  }
+  appState = pendingRestoreState;
+  pendingRestoreState = null;
+  activeMobileColumnId = getActiveBoard(appState)?.columns[0]?.id ?? '';
+  closeDialog(elements.confirmRestoreDialog);
+  clearFilters();
+  persistAndRender();
+  refreshBoardsDialog();
+  elements.backupFeedback.textContent =
+    'Cópia de segurança restaurada com sucesso.';
+});
+
+// Gerenciar colunas
+elements.manageColumnsBtn.addEventListener('click', () => {
+  refreshColumnsDialog();
+  openDialog(elements.columnsDialog);
+});
+elements.columnsCloseBtn.addEventListener('click', () =>
+  closeDialog(elements.columnsDialog),
+);
+
+elements.newColumnForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const res = addColumn(appState, {
+    name: elements.newColumnNameInput.value,
+    limit: elements.newColumnLimitInput.value || null,
+  });
+  if (!res.ok) {
+    showDialogError(elements.columnsError, res.error);
+    return;
+  }
+  elements.newColumnNameInput.value = '';
+  elements.newColumnLimitInput.value = '';
+  appState = res.state;
+  persistAndRender();
+  refreshColumnsDialog();
+});
+
+elements.columnDeleteCancelBtn.addEventListener('click', () => {
+  pendingDeleteColumnId = null;
+  elements.columnDeletePanel.hidden = true;
+});
+
+elements.columnDeleteConfirmBtn.addEventListener('click', () => {
+  if (!pendingDeleteColumnId) {
+    return;
+  }
+  const choice = elements.columnDeleteTargetSelect.value;
+  const moveToColumnId = choice === '__DELETE_ALL__' ? null : choice;
+  const res = deleteColumn(appState, pendingDeleteColumnId, { moveToColumnId });
+  if (!res.ok) {
+    showDialogError(elements.columnsError, res.error);
+    return;
+  }
+  pendingDeleteColumnId = null;
+  elements.columnDeletePanel.hidden = true;
+  appState = res.state;
+  persistAndRender();
+  refreshColumnsDialog();
+});
+
+// Arquivados e Ajuda
+elements.archiveBtn.addEventListener('click', () => {
+  refreshArchiveDialog();
+  openDialog(elements.archiveDialog);
+});
+elements.archiveCloseBtn.addEventListener('click', () =>
+  closeDialog(elements.archiveDialog),
+);
+
+elements.helpBtn.addEventListener('click', () => openDialog(elements.helpDialog));
+elements.helpCloseBtn.addEventListener('click', () =>
+  closeDialog(elements.helpDialog),
+);
 
 render();
