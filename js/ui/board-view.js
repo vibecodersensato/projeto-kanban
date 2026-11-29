@@ -237,12 +237,15 @@ export function renderBoard({
   board,
   todayISO,
   activeMobileColumnId,
+  activeViewColumnId = null,
   filterQuery = '',
   filterTagName = '',
   columnsContainer,
   mobileTabsContainer,
+  columnViewPillsContainer = null,
   subtitleElement,
   onSelectMobileColumn,
+  onSelectViewColumn = null,
   onOpenNewCard,
   onMoveCard,
   onReorderCard,
@@ -286,9 +289,53 @@ export function renderBoard({
     }
   }
 
+  if (columnViewPillsContainer && onSelectViewColumn) {
+    columnViewPillsContainer.innerHTML = '';
+    const totalVisible = filterCards(board.cards, {
+      query: filterQuery,
+      tagName: filterTagName,
+    }).length;
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'pill-filter';
+    allBtn.setAttribute('role', 'tab');
+    allBtn.setAttribute('aria-selected', String(activeViewColumnId === null));
+    allBtn.textContent = hasActiveFilter
+      ? `Todas as Colunas (${totalVisible}/${board.cards.length})`
+      : `Todas as Colunas (${board.cards.length})`;
+    allBtn.addEventListener('click', () => onSelectViewColumn(null));
+    columnViewPillsContainer.appendChild(allBtn);
+
+    for (const col of board.columns) {
+      const allColCards = board.cards.filter((c) => c.columnId === col.id);
+      const visibleColCards = filterCards(allColCards, {
+        query: filterQuery,
+        tagName: filterTagName,
+      });
+      const isOver = typeof col.limit === 'number' && allColCards.length > col.limit;
+      const colBtn = document.createElement('button');
+      colBtn.type = 'button';
+      colBtn.className = isOver ? 'pill-filter is-over-limit' : 'pill-filter';
+      colBtn.setAttribute('role', 'tab');
+      colBtn.setAttribute('aria-selected', String(activeViewColumnId === col.id));
+      const baseText = hasActiveFilter
+        ? `${visibleColCards.length}/${allColCards.length}`
+        : `${allColCards.length}`;
+      colBtn.textContent =
+        typeof col.limit === 'number'
+          ? `${col.name} ${baseText}/${col.limit}${isOver ? ' ⚠' : ''}`
+          : `${col.name} (${baseText})`;
+      colBtn.addEventListener('click', () => onSelectViewColumn(col.id));
+      columnViewPillsContainer.appendChild(colBtn);
+    }
+  }
+
   columnsContainer.innerHTML = '';
 
   for (const col of board.columns) {
+    if (activeViewColumnId !== null && col.id !== activeViewColumnId) {
+      continue;
+    }
     const allColCards = board.cards.filter((card) => card.columnId === col.id);
     const visibleColCards = filterCards(allColCards, {
       query: filterQuery,
@@ -303,10 +350,10 @@ export function renderBoard({
     const isWipExceeded =
       typeof col.limit === 'number' && allColCards.length > col.limit;
     if (isWipExceeded) {
-      section.classList.add('is-wip-exceeded');
+      section.classList.add('is-wip-exceeded', 'is-over-limit');
     }
 
-    if (col.id !== activeMobileColumnId) {
+    if (activeViewColumnId === null && col.id !== activeMobileColumnId) {
       section.classList.add('is-mobile-hidden');
     }
 
@@ -359,9 +406,9 @@ export function renderBoard({
 
     if (isWipExceeded) {
       const wipAlert = document.createElement('div');
-      wipAlert.className = 'column-wip-alert';
+      wipAlert.className = 'wip-banner';
       wipAlert.setAttribute('role', 'status');
-      wipAlert.textContent = `⚠ Limite excedido (${allColCards.length}/${col.limit})`;
+      wipAlert.textContent = `⚠ Limite da coluna ultrapassado (${allColCards.length}/${col.limit})`;
       section.appendChild(wipAlert);
     }
 

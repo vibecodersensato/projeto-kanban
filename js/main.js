@@ -52,6 +52,8 @@ const TAG_COLOR_LABELS = Object.freeze({
 
 const elements = {
   subtitle: document.getElementById('board-subtitle'),
+  headerBoardSelect: document.getElementById('header-board-select'),
+  navBoardBtn: document.getElementById('nav-board-btn'),
   manageBoardsBtn: document.getElementById('manage-boards-btn'),
   manageColumnsBtn: document.getElementById('manage-columns-btn'),
   archiveBtn: document.getElementById('archive-btn'),
@@ -60,6 +62,8 @@ const elements = {
   newCardBtn: document.getElementById('new-card-btn'),
   searchInput: document.getElementById('search-input'),
   tagFilterSelect: document.getElementById('tag-filter-select'),
+  tagFilterPills: document.getElementById('tag-filter-pills'),
+  columnViewPills: document.getElementById('column-view-pills'),
   summaryOverdueText: document.getElementById('summary-overdue-text'),
   summaryTodayText: document.getElementById('summary-today-text'),
   clearFiltersBtn: document.getElementById('clear-filters-btn'),
@@ -71,6 +75,9 @@ const elements = {
   globalAlertClose: document.getElementById('global-alert-close'),
   mobileTabs: document.getElementById('mobile-tabs-list'),
   boardColumns: document.getElementById('board-columns'),
+  toastNotification: document.getElementById('toast-notification'),
+  toastMessage: document.getElementById('toast-message'),
+  bottomNavBtns: Array.from(document.querySelectorAll('[data-bottom-nav]')),
   cardDialog: document.getElementById('card-dialog'),
   cardForm: document.getElementById('card-form'),
   cardFormError: document.getElementById('card-form-error'),
@@ -148,6 +155,8 @@ const initialLoad = loadState(storage, STORAGE_KEY);
 let appState = initialLoad.state;
 let activeMobileColumnId =
   getActiveBoard(appState)?.columns[0]?.id ?? 'col-todo';
+let activeViewColumnId = null;
+let toastTimerId = null;
 let filterQuery = '';
 let filterTagName = '';
 let editingCardId = null;
@@ -156,6 +165,20 @@ let selectedTagColor = TAG_COLORS[0];
 let pendingRestoreState = null;
 let pendingDeleteColumnId = null;
 let pendingDeleteAction = null;
+
+function showToast(message) {
+  if (!elements.toastNotification || !elements.toastMessage) {
+    return;
+  }
+  elements.toastMessage.textContent = message;
+  elements.toastNotification.hidden = false;
+  if (toastTimerId) {
+    clearTimeout(toastTimerId);
+  }
+  toastTimerId = setTimeout(() => {
+    elements.toastNotification.hidden = true;
+  }, 3500);
+}
 
 function showGlobalAlert(message) {
   if (!message) {
@@ -387,6 +410,16 @@ function openCardDetailsModal(cardId) {
 
 function syncToolbarAndSummary() {
   const board = getActiveBoard(appState);
+  if (elements.headerBoardSelect) {
+    elements.headerBoardSelect.innerHTML = '';
+    for (const item of appState.boards) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.name;
+      opt.selected = item.id === appState.activeBoardId;
+      elements.headerBoardSelect.appendChild(opt);
+    }
+  }
   const todayISO = getTodayISO();
   const { overdueCount, dueTodayCount } = getBoardDueSummary(board, todayISO);
   elements.summaryOverdueText.textContent = `Vencidos: ${overdueCount}`;
@@ -417,6 +450,45 @@ function syncToolbarAndSummary() {
 
   if (!stillExists) {
     filterTagName = '';
+  }
+
+  if (elements.tagFilterPills) {
+    elements.tagFilterPills.innerHTML = '';
+    const allPill = document.createElement('button');
+    allPill.type = 'button';
+    allPill.className = 'pill-filter';
+    allPill.setAttribute('aria-pressed', String(filterTagName === ''));
+    allPill.textContent = `Todas (${board?.cards.length ?? 0})`;
+    allPill.addEventListener('click', () => {
+      filterTagName = '';
+      elements.tagFilterSelect.value = '';
+      render();
+    });
+    elements.tagFilterPills.appendChild(allPill);
+
+    for (const tag of boardTags) {
+      const isSelected = tag.name.toLowerCase() === filterTagName.toLowerCase();
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'pill-filter';
+      pill.setAttribute('aria-pressed', String(isSelected));
+
+      const dot = document.createElement('span');
+      dot.className = 'pill-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.backgroundColor = `var(--tag-${tag.color}-fg)`;
+
+      const label = document.createElement('span');
+      label.textContent = tag.name;
+
+      pill.append(dot, label);
+      pill.addEventListener('click', () => {
+        filterTagName = isSelected ? '' : tag.name;
+        elements.tagFilterSelect.value = filterTagName;
+        render();
+      });
+      elements.tagFilterPills.appendChild(pill);
+    }
   }
 
   const hasActiveFilter =
@@ -640,13 +712,22 @@ function render() {
     board,
     todayISO: getTodayISO(),
     activeMobileColumnId,
+    activeViewColumnId,
     filterQuery,
     filterTagName,
     columnsContainer: elements.boardColumns,
     mobileTabsContainer: elements.mobileTabs,
+    columnViewPillsContainer: elements.columnViewPills,
     subtitleElement: elements.subtitle,
     onSelectMobileColumn: (colId) => {
       activeMobileColumnId = colId;
+      render();
+    },
+    onSelectViewColumn: (colId) => {
+      activeViewColumnId = colId;
+      if (colId) {
+        activeMobileColumnId = colId;
+      }
       render();
     },
     onOpenNewCard: (colId) => openNewCardModal(colId),
@@ -977,5 +1058,52 @@ elements.helpBtn.addEventListener('click', () => openDialog(elements.helpDialog)
 elements.helpCloseBtn.addEventListener('click', () =>
   closeDialog(elements.helpDialog),
 );
+
+if (elements.headerBoardSelect) {
+  elements.headerBoardSelect.addEventListener('change', () => {
+    const res = selectBoard(appState, elements.headerBoardSelect.value);
+    if (!res.ok) {
+      showGlobalAlert(res.error);
+      return;
+    }
+    appState = res.state;
+    activeMobileColumnId = getActiveBoard(appState)?.columns[0]?.id ?? '';
+    activeViewColumnId = null;
+    clearFilters();
+    persistAndRender();
+  });
+}
+
+if (elements.navBoardBtn) {
+  elements.navBoardBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+for (const btn of elements.bottomNavBtns) {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.bottomNav;
+    for (const item of elements.bottomNavBtns) {
+      const isCurrent = item === btn;
+      item.classList.toggle('is-active', isCurrent);
+      if (isCurrent) {
+        item.setAttribute('aria-current', 'page');
+      } else {
+        item.removeAttribute('aria-current');
+      }
+    }
+    if (target === 'boards') {
+      refreshBoardsDialog();
+      openDialog(elements.boardsDialog);
+    } else if (target === 'archive') {
+      refreshArchiveDialog();
+      openDialog(elements.archiveDialog);
+    } else if (target === 'help') {
+      openDialog(elements.helpDialog);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+}
 
 render();
