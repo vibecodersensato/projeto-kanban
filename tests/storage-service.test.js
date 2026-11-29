@@ -1,0 +1,93 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { addCard, createDefaultState, moveCard } from '../js/domain/board-service.js';
+import {
+  STORAGE_KEY,
+  isValidState,
+  loadState,
+  saveState,
+} from '../js/domain/storage-service.js';
+
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+  };
+}
+
+describe('storage-service', () => {
+  it('retorna o quadro inicial quando ainda não há dados salvos', () => {
+    const storage = createMemoryStorage();
+    const result = loadState(storage, STORAGE_KEY);
+
+    assert.equal(result.ok, true);
+    assert.equal(result.recovered, false);
+    assert.equal(result.error, null);
+    assert.equal(result.state.boards[0].columns.length, 3);
+  });
+
+  it('salva e restaura o estado completo entre sessões', () => {
+    const storage = createMemoryStorage();
+    const initial = createDefaultState();
+    const created = addCard(initial, {
+      title: 'Publicar página',
+      dueDate: '2026-12-01',
+    });
+    const moved = moveCard(created.state, created.card.id, 'col-doing');
+
+    const saved = saveState(storage, STORAGE_KEY, moved.state);
+    assert.equal(saved.ok, true);
+    assert.equal(saved.error, null);
+
+    const loaded = loadState(storage, STORAGE_KEY);
+    assert.equal(loaded.ok, true);
+    assert.equal(loaded.recovered, false);
+    assert.equal(loaded.state.boards[0].cards.length, 1);
+    assert.equal(loaded.state.boards[0].cards[0].columnId, 'col-doing');
+    assert.equal(loaded.state.boards[0].cards[0].title, 'Publicar página');
+  });
+
+  it('recupera com quadro padrão e aviso quando JSON está corrompido ou inválido', () => {
+    const corruptedStorage = createMemoryStorage({
+      [STORAGE_KEY]: '{json-invalido',
+    });
+    const corruptedResult = loadState(corruptedStorage, STORAGE_KEY);
+    assert.equal(corruptedResult.ok, false);
+    assert.equal(corruptedResult.recovered, true);
+    assert.match(corruptedResult.error, /corrompidos/i);
+    assert.equal(corruptedResult.state.boards[0].columns.length, 3);
+
+    const invalidShapeStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({ version: 1, activeBoardId: 'x', boards: [] }),
+    });
+    const invalidResult = loadState(invalidShapeStorage, STORAGE_KEY);
+    assert.equal(invalidResult.ok, false);
+    assert.equal(invalidResult.recovered, true);
+    assert.equal(isValidState(invalidResult.state), true);
+  });
+
+  it('trata falhas de leitura e gravação no armazenamento sem quebrar a aplicação', () => {
+    const failingStorage = {
+      getItem() {
+        throw new Error('SecurityError');
+      },
+      setItem() {
+        throw new Error('QuotaExceededError');
+      },
+    };
+
+    const loadRes = loadState(failingStorage, STORAGE_KEY);
+    assert.equal(loadRes.ok, false);
+    assert.equal(loadRes.recovered, false);
+    assert.match(loadRes.error, /bloqueado/i);
+
+    const saveRes = saveState(failingStorage, STORAGE_KEY, createDefaultState());
+    assert.equal(saveRes.ok, false);
+    assert.match(saveRes.error, /não foi possível salvar/i);
+  });
+});
