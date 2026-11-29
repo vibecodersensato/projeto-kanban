@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { addCard, createDefaultState, moveCard } from '../js/domain/board-service.js';
 import {
   STORAGE_KEY,
+  exportBackupJSON,
   isValidState,
   loadState,
+  parseAndValidateBackup,
   saveState,
 } from '../js/domain/storage-service.js';
 
@@ -120,5 +122,23 @@ describe('storage-service', () => {
     assert.equal(loaded.ok, true);
     assert.equal(loaded.state.boards[0].cards[0].description, '');
     assert.deepEqual(loaded.state.boards[0].cards[0].tags, []);
+  });
+
+  it('exporta e valida cópia de segurança JSON recusando arquivos inválidos', () => {
+    let state = createDefaultState();
+    state = addCard(state, { title: 'Tarefa backup' }).state;
+
+    const exported = exportBackupJSON(state);
+    assert.equal(exported.ok, true);
+
+    const parsed = parseAndValidateBackup(exported.json);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.state.boards[0].cards[0].title, 'Tarefa backup');
+
+    assert.equal(parseAndValidateBackup('{invalido').ok, false);
+    assert.equal(
+      parseAndValidateBackup(JSON.stringify({ version: 1, boards: [] })).ok,
+      false,
+    );
   });
 });
