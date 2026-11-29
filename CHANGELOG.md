@@ -4,6 +4,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 
 ## [Não lançado]
 
+### Alterado
+
+- Interface atualizada com paleta azulada suave nos temas claro e escuro, barra superior unificada com seletor rápido de quadro, navegação inferior no celular, pills de filtro rápido por etiqueta e por coluna, destaque de limite excedido na coluna, barra de progresso por quadro, faixa de cartão vencido e botão de conclusão rápida no modal de detalhes, além de notificações toast ao concluir ou restaurar cartões.
+
 ### Adicionado
 
 - Gestão de múltiplos quadros (até 10 quadros independentes com criação, renomeação, reordenação e exclusão).
