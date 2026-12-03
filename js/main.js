@@ -1146,4 +1146,31 @@ for (const btn of elements.bottomNavBtns) {
   });
 }
 
+function keepFocusedFieldAboveKeyboard(target) {
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+  const tag = target.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+    return;
+  }
+  const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
+  if (!isCoarse) {
+    return;
+  }
+  requestAnimationFrame(() => {
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+}
+
+document.addEventListener('focusin', (event) => {
+  keepFocusedFieldAboveKeyboard(event.target);
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    keepFocusedFieldAboveKeyboard(document.activeElement);
+  });
+}
+
 render();
