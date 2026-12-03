@@ -1146,4 +1146,58 @@ for (const btn of elements.bottomNavBtns) {
   });
 }
 
+function keepFocusedFieldAboveKeyboard(target) {
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+  const tag = target.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+    return;
+  }
+  const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
+  if (!isCoarse) {
+    return;
+  }
+  requestAnimationFrame(() => {
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+}
+
+document.addEventListener('focusin', (event) => {
+  keepFocusedFieldAboveKeyboard(event.target);
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    keepFocusedFieldAboveKeyboard(document.activeElement);
+  });
+}
+
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    const mode =
+      event.pointerType === 'touch' || event.pointerType === 'pen'
+        ? 'touch'
+        : 'mouse';
+    if (document.documentElement.dataset.inputMode !== mode) {
+      document.documentElement.dataset.inputMode = mode;
+    }
+
+    if (
+      event.target instanceof Element &&
+      !event.target.closest('.card-touch-menu-wrap')
+    ) {
+      for (const menu of document.querySelectorAll('.card-touch-menu:not([hidden])')) {
+        menu.hidden = true;
+        const toggle = menu.previousElementSibling;
+        if (toggle instanceof HTMLElement) {
+          toggle.setAttribute('aria-expanded', 'false');
+        }
+      }
+    }
+  },
+  { passive: true },
+);
+
 render();

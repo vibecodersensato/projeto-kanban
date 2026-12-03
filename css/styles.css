@@ -10,6 +10,7 @@ body {
 
 .app-canvas {
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--color-surface-canvas);
   color: var(--color-on-surface);
   font-family: var(--font-body);
@@ -102,10 +103,6 @@ body {
   color: var(--color-on-primary);
 }
 
-.button-primary:hover {
-  opacity: 0.9;
-}
-
 .button-accent {
   background-color: var(--color-secondary);
   color: var(--color-on-secondary);
@@ -115,10 +112,6 @@ body {
   background-color: var(--color-surface);
   color: var(--color-on-surface);
   border-color: var(--color-border);
-}
-
-.button-ghost:hover {
-  background-color: var(--color-surface-column);
 }
 
 .text-muted {
@@ -288,10 +281,6 @@ body {
   gap: var(--space-sm);
   cursor: grab;
   transition: box-shadow var(--transition-hover);
-}
-
-.card-task:hover {
-  box-shadow: var(--shadow-card-hover);
 }
 
 .card-task.is-dragging {
@@ -478,10 +467,36 @@ body {
 
   .app-actions {
     width: 100%;
+    gap: var(--space-sm);
   }
 
   .app-actions > button {
-    flex: 1;
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  .column-view-bar {
+    display: none;
+  }
+
+  .modal-dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100dvh;
+    margin: auto 0 0 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+
+  .modal-actions {
+    position: sticky;
+    bottom: 0;
+    background-color: var(--color-surface);
+    padding-top: var(--space-sm);
+    padding-bottom: var(--space-xs);
+    border-top: 1px solid var(--color-border);
   }
 }
 
@@ -612,6 +627,42 @@ body {
 .card-icon-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.card-drag-handle {
+  padding: 0 10px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.card-touch-menu-wrap {
+  display: none;
+  position: relative;
+}
+
+.card-touch-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-xs));
+  z-index: 30;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-modal);
+}
+
+.card-touch-menu[hidden] {
+  display: none;
+}
+
+.card-touch-menu-item {
+  width: 100%;
+  justify-content: flex-start;
 }
 
 /* Modal de edição e etiquetas */
@@ -887,11 +938,6 @@ body {
   border-color: var(--color-primary-container);
 }
 
-.nav-item-active:hover {
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
 .button-subtle {
   display: inline-flex;
   align-items: center;
@@ -912,11 +958,6 @@ body {
   transition: background-color var(--transition-hover);
 }
 
-.button-subtle:hover {
-  background-color: var(--color-secondary-container);
-  color: var(--color-on-secondary-container);
-}
-
 .button-complete {
   display: inline-flex;
   align-items: center;
@@ -935,10 +976,6 @@ body {
   background-color: var(--color-tertiary-soft);
   color: var(--color-on-tertiary-soft);
   transition: opacity var(--transition-hover);
-}
-
-.button-complete:hover {
-  opacity: 0.9;
 }
 
 .tag-filter-pills {
@@ -968,10 +1005,6 @@ body {
     background-color var(--transition-hover),
     border-color var(--transition-hover),
     color var(--transition-hover);
-}
-
-.pill-filter:hover {
-  background-color: var(--color-surface-container);
 }
 
 .pill-filter[aria-pressed="true"],
@@ -1081,7 +1114,7 @@ body {
 
 @media (max-width: 767px) {
   .app-canvas {
-    padding-bottom: 84px;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
   .nav-board-picker {
@@ -1097,7 +1130,7 @@ body {
   .toast-notification {
     left: var(--space-md);
     right: var(--space-md);
-    bottom: 76px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 
   .bottom-nav {
@@ -1108,10 +1141,10 @@ body {
     z-index: 50;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    height: 64px;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
     background-color: var(--color-surface);
     border-top: 1px solid var(--color-border);
-    padding: 4px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
   }
 
   .bottom-nav-btn {
@@ -1134,5 +1167,186 @@ body {
   .bottom-nav-btn.is-active {
     background-color: var(--color-surface-container);
     color: var(--color-secondary);
+  }
+}
+
+/* Capacidade de ponteiro: hover isolado para mouse, toque com alvos >= 44px e vão >= 8px */
+@media (hover: hover) {
+  .button-primary:hover,
+  .button-accent:hover,
+  .button-complete:hover {
+    opacity: 0.9;
+  }
+
+  .button-ghost:hover {
+    background-color: var(--color-surface-column);
+  }
+
+  .nav-item-active:hover {
+    background-color: var(--color-primary-container);
+    color: var(--color-on-primary-container);
+  }
+
+  .button-subtle:hover {
+    background-color: var(--color-secondary-container);
+    color: var(--color-on-secondary-container);
+  }
+
+  .pill-filter:hover {
+    background-color: var(--color-surface-container);
+  }
+
+  .card-task:hover {
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+.button-primary:active,
+.button-accent:active,
+.button-ghost:active,
+.button-subtle:active,
+.button-complete:active,
+.pill-filter:active,
+.mobile-tab-btn:active,
+.bottom-nav-btn:active,
+.quick-tag-btn:active,
+.tag-remove-btn:active {
+  transform: scale(0.98);
+  opacity: 0.88;
+}
+
+@media (pointer: coarse) {
+  .card-task {
+    cursor: default;
+    touch-action: pan-y;
+  }
+
+  .card-reorder-group {
+    display: none;
+  }
+
+  .card-touch-menu-wrap {
+    display: inline-flex;
+  }
+
+  .pill-filter {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--space-md);
+  }
+
+  .quick-tag-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: var(--space-xs) var(--space-md);
+  }
+
+  .tag-remove-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tag-color-swatch {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mobile-tabs-list,
+  .card-actions-row,
+  .card-reorder-group,
+  .tag-filter-pills,
+  .column-view-pills,
+  .manage-item-actions,
+  .edit-tags-list,
+  .quick-tags-list,
+  .tag-color-picker {
+    gap: var(--space-sm);
+  }
+
+  .bottom-nav {
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm) calc(var(--space-xs) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .input-field,
+  select.input-field,
+  textarea.input-field {
+    font-size: 16px;
+  }
+
+  .modal-dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100dvh;
+    margin: auto 0 0 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+
+  .modal-actions {
+    position: sticky;
+    bottom: 0;
+    background-color: var(--color-surface);
+    padding-top: var(--space-sm);
+    padding-bottom: var(--space-xs);
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+/* Adaptação dinâmica para dispositivos híbridos quando alternam entre mouse e toque */
+[data-input-mode="touch"] .card-task {
+  cursor: default;
+  touch-action: pan-y;
+}
+
+[data-input-mode="touch"] .card-reorder-group {
+  display: none;
+}
+
+[data-input-mode="touch"] .card-touch-menu-wrap {
+  display: inline-flex;
+}
+
+[data-input-mode="touch"] .card-actions-row,
+[data-input-mode="touch"] .pill-filter {
+  gap: var(--space-sm);
+}
+
+[data-input-mode="mouse"] .card-task {
+  cursor: grab;
+}
+
+[data-input-mode="mouse"] .card-reorder-group {
+  display: inline-flex;
+}
+
+[data-input-mode="mouse"] .card-touch-menu-wrap {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .button-primary:active,
+  .button-accent:active,
+  .button-ghost:active,
+  .button-subtle:active,
+  .button-complete:active,
+  .pill-filter:active,
+  .mobile-tab-btn:active,
+  .bottom-nav-btn:active,
+  .quick-tag-btn:active,
+  .tag-remove-btn:active {
+    transform: none;
   }
 }
