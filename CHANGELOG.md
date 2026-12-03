@@ -6,6 +6,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 
 ### Alterado
 
+- Interatividade aprimorada para telas sensíveis ao toque, mouse e dispositivos híbridos: alvos mínimos de toque (44×44 px) com espaçamento adequado, arrastar por toque restrito à alça dedicada sem conflitar com a rolagem, menu explícito de ações no toque, efeitos de hover isolados para mouse, janelas em gaveta inferior no celular com campos visíveis acima do teclado virtual e prevenção de zoom acidental.
 - Interface atualizada com paleta azulada suave nos temas claro e escuro, barra superior unificada com seletor rápido de quadro, navegação inferior no celular, pills de filtro rápido por etiqueta e por coluna, destaque de limite excedido na coluna, barra de progresso por quadro, faixa de cartão vencido e botão de conclusão rápida no modal de detalhes, além de notificações toast ao concluir ou restaurar cartões.
 
 ### Adicionado
