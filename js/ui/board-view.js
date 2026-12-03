@@ -85,6 +85,14 @@ function createCardElement({
   article.dataset.columnId = card.columnId;
   article.dataset.colIndex = String(indexInColumn);
 
+  article.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+      article.draggable = false;
+    } else {
+      article.draggable = true;
+    }
+  });
+
   article.addEventListener('dragstart', (event) => {
     article.classList.add('is-dragging');
     event.dataTransfer?.setData('text/plain', card.id);
@@ -190,6 +198,73 @@ function createCardElement({
   const actionsRow = document.createElement('div');
   actionsRow.className = 'card-actions-row';
 
+  const dragHandle = document.createElement('button');
+  dragHandle.type = 'button';
+  dragHandle.className = 'button-ghost card-drag-handle';
+  dragHandle.textContent = '⠿';
+  dragHandle.title = 'Arrastar cartão';
+  dragHandle.setAttribute('aria-label', `Arrastar cartão "${card.title}"`);
+
+  let activeTouchDrag = null;
+  dragHandle.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    dragHandle.setPointerCapture?.(event.pointerId);
+    article.classList.add('is-dragging');
+    activeTouchDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+  });
+
+  dragHandle.addEventListener('pointerup', (event) => {
+    if (!activeTouchDrag || activeTouchDrag.pointerId !== event.pointerId) {
+      return;
+    }
+    activeTouchDrag = null;
+    article.classList.remove('is-dragging');
+    dragHandle.releasePointerCapture?.(event.pointerId);
+
+    const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
+    const targetCard = dropTarget?.closest?.('[data-card-id]');
+    if (targetCard && targetCard !== article) {
+      const targetColId = targetCard.dataset.columnId;
+      if (targetColId === card.columnId) {
+        if (!hasActiveFilter) {
+          const rect = targetCard.getBoundingClientRect();
+          const dropAfter = event.clientY > rect.top + rect.height / 2;
+          let targetIndex = Number(targetCard.dataset.colIndex) + (dropAfter ? 1 : 0);
+          if (indexInColumn < targetIndex) {
+            targetIndex -= 1;
+          }
+          onReorderCard(card.id, { targetIndex });
+        }
+        return;
+      }
+      if (targetColId) {
+        onMoveCard(card.id, targetColId);
+        return;
+      }
+    }
+
+    const targetColumn = dropTarget?.closest?.('[data-column-id]');
+    if (targetColumn && targetColumn.dataset.columnId !== card.columnId) {
+      onMoveCard(card.id, targetColumn.dataset.columnId);
+    }
+  });
+
+  dragHandle.addEventListener('pointercancel', (event) => {
+    if (activeTouchDrag && activeTouchDrag.pointerId === event.pointerId) {
+      activeTouchDrag = null;
+      article.classList.remove('is-dragging');
+      dragHandle.releasePointerCapture?.(event.pointerId);
+    }
+  });
+
   const detailsBtn = document.createElement('button');
   detailsBtn.type = 'button';
   detailsBtn.className = 'button-ghost';
@@ -223,7 +298,55 @@ function createCardElement({
   );
 
   reorderGroup.append(upBtn, downBtn);
-  actionsRow.append(detailsBtn, reorderGroup);
+
+  const touchMenuWrap = document.createElement('div');
+  touchMenuWrap.className = 'card-touch-menu-wrap';
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'button-subtle card-more-btn';
+  moreBtn.textContent = '⋯ Ações';
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.setAttribute('aria-haspopup', 'true');
+  moreBtn.setAttribute('aria-label', `Mais ações de "${card.title}"`);
+
+  const touchMenu = document.createElement('div');
+  touchMenu.className = 'card-touch-menu';
+  touchMenu.hidden = true;
+
+  const touchUpBtn = document.createElement('button');
+  touchUpBtn.type = 'button';
+  touchUpBtn.className = 'button-ghost card-touch-menu-item';
+  touchUpBtn.textContent = '↑ Subir na coluna';
+  touchUpBtn.disabled = hasActiveFilter || indexInColumn === 0;
+  touchUpBtn.addEventListener('click', () => {
+    touchMenu.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false');
+    onReorderCard(card.id, { direction: 'up' });
+  });
+
+  const touchDownBtn = document.createElement('button');
+  touchDownBtn.type = 'button';
+  touchDownBtn.className = 'button-ghost card-touch-menu-item';
+  touchDownBtn.textContent = '↓ Descer na coluna';
+  touchDownBtn.disabled = hasActiveFilter || indexInColumn >= totalInColumn - 1;
+  touchDownBtn.addEventListener('click', () => {
+    touchMenu.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false');
+    onReorderCard(card.id, { direction: 'down' });
+  });
+
+  moreBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const nextOpen = touchMenu.hidden;
+    touchMenu.hidden = !nextOpen;
+    moreBtn.setAttribute('aria-expanded', String(nextOpen));
+  });
+
+  touchMenu.append(touchUpBtn, touchDownBtn);
+  touchMenuWrap.append(moreBtn, touchMenu);
+
+  actionsRow.append(dragHandle, detailsBtn, reorderGroup, touchMenuWrap);
   article.appendChild(actionsRow);
 
   return article;

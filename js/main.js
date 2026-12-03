@@ -1173,4 +1173,31 @@ if (window.visualViewport) {
   });
 }
 
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    const mode =
+      event.pointerType === 'touch' || event.pointerType === 'pen'
+        ? 'touch'
+        : 'mouse';
+    if (document.documentElement.dataset.inputMode !== mode) {
+      document.documentElement.dataset.inputMode = mode;
+    }
+
+    if (
+      event.target instanceof Element &&
+      !event.target.closest('.card-touch-menu-wrap')
+    ) {
+      for (const menu of document.querySelectorAll('.card-touch-menu:not([hidden])')) {
+        menu.hidden = true;
+        const toggle = menu.previousElementSibling;
+        if (toggle instanceof HTMLElement) {
+          toggle.setAttribute('aria-expanded', 'false');
+        }
+      }
+    }
+  },
+  { passive: true },
+);
+
 render();

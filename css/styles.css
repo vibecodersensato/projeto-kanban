@@ -603,6 +603,42 @@ body {
   cursor: not-allowed;
 }
 
+.card-drag-handle {
+  padding: 0 10px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.card-touch-menu-wrap {
+  display: none;
+  position: relative;
+}
+
+.card-touch-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-xs));
+  z-index: 30;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-modal);
+}
+
+.card-touch-menu[hidden] {
+  display: none;
+}
+
+.card-touch-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+}
+
 /* Modal de edição e etiquetas */
 .modal-dialog-wide {
   max-width: 580px;
@@ -1156,6 +1192,15 @@ body {
 @media (pointer: coarse) {
   .card-task {
     cursor: default;
+    touch-action: pan-y;
+  }
+
+  .card-reorder-group {
+    display: none;
+  }
+
+  .card-touch-menu-wrap {
+    display: inline-flex;
   }
 
   .pill-filter {
@@ -1225,6 +1270,37 @@ body {
     padding-bottom: var(--space-xs);
     border-top: 1px solid var(--color-border);
   }
+}
+
+/* Adaptação dinâmica para dispositivos híbridos quando alternam entre mouse e toque */
+[data-input-mode="touch"] .card-task {
+  cursor: default;
+  touch-action: pan-y;
+}
+
+[data-input-mode="touch"] .card-reorder-group {
+  display: none;
+}
+
+[data-input-mode="touch"] .card-touch-menu-wrap {
+  display: inline-flex;
+}
+
+[data-input-mode="touch"] .card-actions-row,
+[data-input-mode="touch"] .pill-filter {
+  gap: var(--space-sm);
+}
+
+[data-input-mode="mouse"] .card-task {
+  cursor: grab;
+}
+
+[data-input-mode="mouse"] .card-reorder-group {
+  display: inline-flex;
+}
+
+[data-input-mode="mouse"] .card-touch-menu-wrap {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
