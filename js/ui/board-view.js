@@ -73,15 +73,20 @@ function createCardDragController({
   indexInColumn,
   hasActiveFilter,
   columnsContainer,
+  mobileTabsContainer,
+  onSyncMobileColumn,
   onMoveCard,
   onReorderCard,
 }) {
   const DRAG_THRESHOLD_PX = 5;
+  const TAB_DWELL_MS = 450;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let session = null;
   let rafId = null;
   let latestX = 0;
   let latestY = 0;
+  let hoveredTabId = null;
+  let tabDwellTimer = null;
 
   function setEmptyMessageHidden(cardsList, hidden) {
     const emptyMsg = cardsList?.querySelector('.column-empty');
@@ -96,11 +101,52 @@ function createCardDragController({
     }
   }
 
-  function cleanup() {
+  function clearTabHover() {
+    if (tabDwellTimer !== null) {
+      clearTimeout(tabDwellTimer);
+      tabDwellTimer = null;
+    }
+    hoveredTabId = null;
+    if (mobileTabsContainer) {
+      for (const tab of mobileTabsContainer.querySelectorAll('.mobile-tab-btn.is-drop-target')) {
+        tab.classList.remove('is-drop-target');
+      }
+    }
+  }
+
+  function switchMobileColumnDuringDrag(colId) {
+    if (mobileTabsContainer) {
+      for (const tab of mobileTabsContainer.querySelectorAll('.mobile-tab-btn[data-mobile-tab-column-id]')) {
+        tab.setAttribute('aria-selected', String(tab.dataset.mobileTabColumnId === colId));
+      }
+    }
+    for (const section of columnsContainer.querySelectorAll('.column-track[data-column-id]')) {
+      section.classList.toggle('is-mobile-hidden', section.dataset.columnId !== colId);
+    }
+    onSyncMobileColumn?.(colId);
+
+    if (session?.active && session.placeholderEl) {
+      const targetSection = columnsContainer.querySelector(
+        `.column-track[data-column-id="${CSS.escape(colId)}"]`,
+      );
+      const cardsList = targetSection?.querySelector('.column-cards');
+      if (cardsList) {
+        const prevList = session.placeholderEl.parentElement;
+        if (prevList && prevList !== cardsList) {
+          setEmptyMessageHidden(prevList, false);
+        }
+        setEmptyMessageHidden(cardsList, true);
+        cardsList.appendChild(session.placeholderEl);
+      }
+    }
+  }
+
+  function cleanup(restoreOriginColumn = false) {
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    clearTabHover();
     window.removeEventListener('pointermove', handlePointerMove);
     window.removeEventListener('pointerup', handlePointerUp);
     window.removeEventListener('pointercancel', handlePointerCancel);
@@ -115,6 +161,9 @@ function createCardDragController({
       article.classList.remove('is-drag-source-hidden', 'is-dragging');
       document.body.classList.remove('is-card-dragging');
       clearDropTargets();
+      if (restoreOriginColumn && session.switchedColumn) {
+        switchMobileColumnDuringDrag(card.columnId);
+      }
     }
     session = null;
   }
@@ -159,6 +208,30 @@ function createCardDragController({
     session.floatingEl.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${session.tilt}deg)`;
 
     const hit = document.elementFromPoint(latestX, latestY);
+    const targetTab = hit?.closest?.('.mobile-tab-btn[data-mobile-tab-column-id]');
+
+    if (targetTab) {
+      clearDropTargets();
+      const tabColId = targetTab.dataset.mobileTabColumnId;
+      if (hoveredTabId !== tabColId) {
+        clearTabHover();
+        hoveredTabId = tabColId;
+        targetTab.classList.add('is-drop-target');
+
+        if (targetTab.getAttribute('aria-selected') !== 'true') {
+          tabDwellTimer = setTimeout(() => {
+            tabDwellTimer = null;
+            if (session?.active && hoveredTabId === tabColId) {
+              session.switchedColumn = true;
+              switchMobileColumnDuringDrag(tabColId);
+            }
+          }, TAB_DWELL_MS);
+        }
+      }
+      return;
+    }
+
+    clearTabHover();
     const targetSection = hit?.closest?.('[data-column-id]');
     clearDropTargets();
 
@@ -244,6 +317,15 @@ function createCardDragController({
       return;
     }
 
+    const droppedTabColId = hoveredTabId;
+    if (droppedTabColId) {
+      cleanup();
+      if (droppedTabColId !== card.columnId) {
+        onMoveCard(card.id, droppedTabColId);
+      }
+      return;
+    }
+
     const placeholderParent = session.placeholderEl.parentElement;
     const targetSection = placeholderParent?.closest?.('[data-column-id]');
     const targetColumnId = targetSection?.dataset.columnId;
@@ -285,14 +367,14 @@ function createCardDragController({
 
   function handlePointerCancel(event) {
     if (session && event.pointerId === session.pointerId) {
-      cleanup();
+      cleanup(true);
     }
   }
 
   function handleKeyDown(event) {
     if (event.key === 'Escape' && session) {
       event.preventDefault();
-      cleanup();
+      cleanup(true);
     }
   }
 
@@ -352,6 +434,8 @@ function createCardElement({
   totalInColumn,
   hasActiveFilter,
   columnsContainer,
+  mobileTabsContainer,
+  onSyncMobileColumn,
   onMoveCard,
   onReorderCard,
   onOpenCardDetails,
@@ -404,6 +488,8 @@ function createCardElement({
     indexInColumn,
     hasActiveFilter,
     columnsContainer,
+    mobileTabsContainer,
+    onSyncMobileColumn,
     onMoveCard,
     onReorderCard,
   });
@@ -528,6 +614,7 @@ export function renderBoard({
   columnViewPillsContainer = null,
   subtitleElement,
   onSelectMobileColumn,
+  onSyncMobileColumn = null,
   onSelectViewColumn = null,
   onOpenNewCard,
   onMoveCard,
@@ -561,6 +648,7 @@ export function renderBoard({
       const tabBtn = document.createElement('button');
       tabBtn.type = 'button';
       tabBtn.className = 'mobile-tab-btn';
+      tabBtn.dataset.mobileTabColumnId = col.id;
       tabBtn.setAttribute('role', 'tab');
       tabBtn.setAttribute(
         'aria-selected',
@@ -694,6 +782,8 @@ export function renderBoard({
             totalInColumn: visibleColCards.length,
             hasActiveFilter,
             columnsContainer,
+            mobileTabsContainer,
+            onSyncMobileColumn,
             onMoveCard,
             onReorderCard,
             onOpenCardDetails,
