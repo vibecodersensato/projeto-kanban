@@ -4,6 +4,42 @@ import {
   getDueStatus,
 } from '../domain/board-service.js';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createCardActionIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('card-action-svg');
+
+  if (kind === 'details') {
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+
+    const line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', 'M12 20h9');
+    const pen = document.createElementNS(SVG_NS, 'path');
+    pen.setAttribute('d', 'M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z');
+    svg.append(line, pen);
+    return svg;
+  }
+
+  svg.setAttribute('fill', 'currentColor');
+  for (const cx of ['5', '12', '19']) {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', cx);
+    dot.setAttribute('cy', '12');
+    dot.setAttribute('r', '1.8');
+    svg.appendChild(dot);
+  }
+  return svg;
+}
+
 const DUE_BADGE_META = Object.freeze({
   overdue: {
     className: 'badge-overdue',
@@ -496,9 +532,10 @@ function createCardElement({
 
   const detailsBtn = document.createElement('button');
   detailsBtn.type = 'button';
-  detailsBtn.className = 'button-ghost';
-  detailsBtn.textContent = 'Detalhes';
+  detailsBtn.className = 'button-ghost card-icon-btn card-details-btn';
+  detailsBtn.title = 'Detalhes';
   detailsBtn.setAttribute('aria-label', `Abrir detalhes de "${card.title}"`);
+  detailsBtn.appendChild(createCardActionIcon('details'));
   detailsBtn.addEventListener('click', () => onOpenCardDetails(card.id));
 
   const reorderGroup = document.createElement('div');
@@ -533,11 +570,12 @@ function createCardElement({
 
   const moreBtn = document.createElement('button');
   moreBtn.type = 'button';
-  moreBtn.className = 'button-subtle card-more-btn';
-  moreBtn.textContent = '⋯ Ações';
+  moreBtn.className = 'button-subtle card-icon-btn card-more-btn';
+  moreBtn.title = 'Mais ações';
   moreBtn.setAttribute('aria-expanded', 'false');
   moreBtn.setAttribute('aria-haspopup', 'true');
   moreBtn.setAttribute('aria-label', `Mais ações de "${card.title}"`);
+  moreBtn.appendChild(createCardActionIcon('more'));
 
   const touchMenu = document.createElement('div');
   touchMenu.className = 'card-touch-menu';

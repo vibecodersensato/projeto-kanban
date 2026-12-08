@@ -646,7 +646,17 @@ body.is-card-dragging {
 }
 
 .card-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 10px;
+}
+
+.card-action-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .card-icon-btn:disabled {
