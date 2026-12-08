@@ -390,4 +390,29 @@ describe('board-service', () => {
       boardAfter.columns[boardAfter.columns.length - 1].id,
     );
   });
+
+  it('move cartão para outra coluna inserindo na posição exata quando targetIndex é informado', () => {
+    let state = createDefaultState();
+    state = addCard(state, { title: 'A', columnId: 'col-todo' }).state;
+    state = addCard(state, { title: 'B', columnId: 'col-doing' }).state;
+    state = addCard(state, { title: 'C', columnId: 'col-doing' }).state;
+
+    const aId = getActiveBoard(state).cards.find((c) => c.title === 'A').id;
+    const moved = moveCard(state, aId, 'col-doing', { targetIndex: 1 });
+    assert.equal(moved.ok, true);
+
+    const doingTitles = getActiveBoard(moved.state)
+      .cards.filter((c) => c.columnId === 'col-doing')
+      .map((c) => c.title);
+    assert.deepEqual(doingTitles, ['B', 'A', 'C']);
+
+    const movedToStart = moveCard(moved.state, aId, 'col-todo', {
+      targetIndex: 0,
+    });
+    assert.equal(movedToStart.ok, true);
+    const todoTitles = getActiveBoard(movedToStart.state)
+      .cards.filter((c) => c.columnId === 'col-todo')
+      .map((c) => c.title);
+    assert.deepEqual(todoTitles, ['A']);
+  });
 });

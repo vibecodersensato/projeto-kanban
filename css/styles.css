@@ -288,6 +288,41 @@ body {
   cursor: grabbing;
 }
 
+.card-task.is-drag-source-hidden {
+  display: none;
+}
+
+.card-task.is-drag-floating {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  z-index: 60;
+  pointer-events: none;
+  box-shadow: var(--shadow-card-drag);
+  border-color: var(--color-secondary);
+  cursor: grabbing;
+  will-change: transform;
+  transition: none;
+}
+
+.card-drop-placeholder {
+  height: 52px;
+  min-height: 52px;
+  border: 2px dashed var(--color-secondary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-info-soft);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+body.is-card-dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .card-title {
   margin: 0;
   font-size: var(--text-body-strong-size);

@@ -66,6 +66,283 @@ function createTagsRow(tags) {
   return row;
 }
 
+function createCardDragController({
+  card,
+  article,
+  dragHandle,
+  indexInColumn,
+  hasActiveFilter,
+  columnsContainer,
+  onMoveCard,
+  onReorderCard,
+}) {
+  const DRAG_THRESHOLD_PX = 5;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let session = null;
+  let rafId = null;
+  let latestX = 0;
+  let latestY = 0;
+
+  function setEmptyMessageHidden(cardsList, hidden) {
+    const emptyMsg = cardsList?.querySelector('.column-empty');
+    if (emptyMsg) {
+      emptyMsg.hidden = hidden;
+    }
+  }
+
+  function clearDropTargets() {
+    for (const col of columnsContainer.querySelectorAll('.column-track.is-drop-target')) {
+      col.classList.remove('is-drop-target');
+    }
+  }
+
+  function cleanup() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerCancel);
+    window.removeEventListener('keydown', handleKeyDown);
+
+    if (session?.active) {
+      if (session.placeholderEl?.parentElement) {
+        setEmptyMessageHidden(session.placeholderEl.parentElement, false);
+        session.placeholderEl.remove();
+      }
+      session.floatingEl?.remove();
+      article.classList.remove('is-drag-source-hidden', 'is-dragging');
+      document.body.classList.remove('is-card-dragging');
+      clearDropTargets();
+    }
+    session = null;
+  }
+
+  function activateDrag(clientX, clientY) {
+    const rect = article.getBoundingClientRect();
+    const offsetX = clientX - rect.left;
+    const offsetY = clientY - rect.top;
+
+    const floatingEl = article.cloneNode(true);
+    floatingEl.classList.add('is-drag-floating');
+    floatingEl.setAttribute('aria-hidden', 'true');
+    floatingEl.style.width = `${rect.width}px`;
+    const tilt = reducedMotion ? 0 : 1.5;
+    floatingEl.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) rotate(${tilt}deg)`;
+    document.body.appendChild(floatingEl);
+
+    const placeholderEl = document.createElement('div');
+    placeholderEl.className = 'card-drop-placeholder';
+    placeholderEl.setAttribute('aria-hidden', 'true');
+
+    article.parentElement?.insertBefore(placeholderEl, article);
+    article.classList.add('is-drag-source-hidden');
+    document.body.classList.add('is-card-dragging');
+
+    session.active = true;
+    session.offsetX = offsetX;
+    session.offsetY = offsetY;
+    session.floatingEl = floatingEl;
+    session.placeholderEl = placeholderEl;
+    session.tilt = tilt;
+  }
+
+  function updateDragFrame() {
+    rafId = null;
+    if (!session?.active) {
+      return;
+    }
+
+    const x = latestX - session.offsetX;
+    const y = latestY - session.offsetY;
+    session.floatingEl.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${session.tilt}deg)`;
+
+    const hit = document.elementFromPoint(latestX, latestY);
+    const targetSection = hit?.closest?.('[data-column-id]');
+    clearDropTargets();
+
+    if (!targetSection) {
+      return;
+    }
+
+    const targetColumnId = targetSection.dataset.columnId;
+    if (targetColumnId !== card.columnId) {
+      targetSection.classList.add('is-drop-target');
+    }
+
+    const cardsList = targetSection.querySelector('.column-cards');
+    if (!cardsList) {
+      return;
+    }
+
+    const prevList = session.placeholderEl.parentElement;
+    if (hasActiveFilter) {
+      if (targetColumnId === card.columnId) {
+        return;
+      }
+      if (prevList && prevList !== cardsList) {
+        setEmptyMessageHidden(prevList, false);
+      }
+      setEmptyMessageHidden(cardsList, true);
+      cardsList.appendChild(session.placeholderEl);
+      return;
+    }
+
+    const visibleCards = Array.from(
+      cardsList.querySelectorAll('.card-task:not(.is-drag-source-hidden):not(.is-drag-floating)'),
+    );
+    let insertBeforeEl = null;
+    for (const candidate of visibleCards) {
+      const rect = candidate.getBoundingClientRect();
+      if (latestY < rect.top + rect.height / 2) {
+        insertBeforeEl = candidate;
+        break;
+      }
+    }
+
+    if (prevList && prevList !== cardsList) {
+      setEmptyMessageHidden(prevList, false);
+    }
+    setEmptyMessageHidden(cardsList, true);
+
+    if (insertBeforeEl) {
+      if (session.placeholderEl.nextSibling !== insertBeforeEl) {
+        cardsList.insertBefore(session.placeholderEl, insertBeforeEl);
+      }
+    } else if (cardsList.lastElementChild !== session.placeholderEl) {
+      cardsList.appendChild(session.placeholderEl);
+    }
+  }
+
+  function handlePointerMove(event) {
+    if (!session || event.pointerId !== session.pointerId) {
+      return;
+    }
+    latestX = event.clientX;
+    latestY = event.clientY;
+
+    if (!session.active) {
+      if (Math.hypot(latestX - session.startX, latestY - session.startY) < DRAG_THRESHOLD_PX) {
+        return;
+      }
+      activateDrag(latestX, latestY);
+    }
+
+    if (rafId === null) {
+      rafId = requestAnimationFrame(updateDragFrame);
+    }
+  }
+
+  function handlePointerUp(event) {
+    if (!session || event.pointerId !== session.pointerId) {
+      return;
+    }
+
+    if (!session.active) {
+      cleanup();
+      return;
+    }
+
+    const placeholderParent = session.placeholderEl.parentElement;
+    const targetSection = placeholderParent?.closest?.('[data-column-id]');
+    const targetColumnId = targetSection?.dataset.columnId;
+
+    let targetIndex = 0;
+    if (placeholderParent) {
+      for (const child of placeholderParent.children) {
+        if (child === session.placeholderEl) {
+          break;
+        }
+        if (
+          child.classList.contains('card-task') &&
+          !child.classList.contains('is-drag-source-hidden')
+        ) {
+          targetIndex += 1;
+        }
+      }
+    }
+
+    cleanup();
+
+    if (!targetColumnId) {
+      return;
+    }
+
+    if (targetColumnId === card.columnId) {
+      if (!hasActiveFilter && targetIndex !== indexInColumn) {
+        onReorderCard(card.id, { targetIndex });
+      }
+      return;
+    }
+
+    if (hasActiveFilter) {
+      onMoveCard(card.id, targetColumnId);
+    } else {
+      onMoveCard(card.id, targetColumnId, { targetIndex });
+    }
+  }
+
+  function handlePointerCancel(event) {
+    if (session && event.pointerId === session.pointerId) {
+      cleanup();
+    }
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === 'Escape' && session) {
+      event.preventDefault();
+      cleanup();
+    }
+  }
+
+  function startSession(event, immediate) {
+    if (session) {
+      cleanup();
+    }
+    latestX = event.clientX;
+    latestY = event.clientY;
+    session = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+
+    if (immediate) {
+      activateDrag(event.clientX, event.clientY);
+    }
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+    window.addEventListener('keydown', handleKeyDown);
+  }
+
+  dragHandle.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const isTouch = event.pointerType === 'touch' || event.pointerType === 'pen';
+    startSession(event, isTouch);
+  });
+
+  article.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
+    if (event.target.closest('button, a, select, input, textarea, [role="menuitem"]')) {
+      return;
+    }
+    startSession(event, false);
+  });
+}
+
 function createCardElement({
   card,
   columns,
@@ -74,69 +351,16 @@ function createCardElement({
   indexInColumn,
   totalInColumn,
   hasActiveFilter,
+  columnsContainer,
   onMoveCard,
   onReorderCard,
   onOpenCardDetails,
 }) {
   const article = document.createElement('article');
   article.className = 'card-task';
-  article.draggable = true;
   article.dataset.cardId = card.id;
   article.dataset.columnId = card.columnId;
   article.dataset.colIndex = String(indexInColumn);
-
-  article.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch' || event.pointerType === 'pen') {
-      article.draggable = false;
-    } else {
-      article.draggable = true;
-    }
-  });
-
-  article.addEventListener('dragstart', (event) => {
-    article.classList.add('is-dragging');
-    event.dataTransfer?.setData('text/plain', card.id);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-    }
-  });
-
-  article.addEventListener('dragend', () => {
-    article.classList.remove('is-dragging');
-  });
-
-  article.addEventListener('dragover', (event) => {
-    if (hasActiveFilter) {
-      return;
-    }
-    event.preventDefault();
-  });
-
-  article.addEventListener('drop', (event) => {
-    const draggedCardId = event.dataTransfer?.getData('text/plain');
-    if (!draggedCardId || draggedCardId === card.id) {
-      return;
-    }
-
-    const draggedEl = document.querySelector(
-      `[data-card-id="${CSS.escape(draggedCardId)}"]`,
-    );
-    if (draggedEl && draggedEl.dataset.columnId === card.columnId) {
-      if (hasActiveFilter) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      const rect = article.getBoundingClientRect();
-      const dropAfter = event.clientY > rect.top + rect.height / 2;
-      const draggedIndex = Number(draggedEl.dataset.colIndex);
-      let targetIndex = dropAfter ? indexInColumn + 1 : indexInColumn;
-      if (draggedIndex < targetIndex) {
-        targetIndex -= 1;
-      }
-      onReorderCard(draggedCardId, { targetIndex });
-    }
-  });
 
   const tagsRow = createTagsRow(card.tags);
   if (tagsRow) {
@@ -205,64 +429,15 @@ function createCardElement({
   dragHandle.title = 'Arrastar cartão';
   dragHandle.setAttribute('aria-label', `Arrastar cartão "${card.title}"`);
 
-  let activeTouchDrag = null;
-  dragHandle.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    dragHandle.setPointerCapture?.(event.pointerId);
-    article.classList.add('is-dragging');
-    activeTouchDrag = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-    };
-  });
-
-  dragHandle.addEventListener('pointerup', (event) => {
-    if (!activeTouchDrag || activeTouchDrag.pointerId !== event.pointerId) {
-      return;
-    }
-    activeTouchDrag = null;
-    article.classList.remove('is-dragging');
-    dragHandle.releasePointerCapture?.(event.pointerId);
-
-    const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
-    const targetCard = dropTarget?.closest?.('[data-card-id]');
-    if (targetCard && targetCard !== article) {
-      const targetColId = targetCard.dataset.columnId;
-      if (targetColId === card.columnId) {
-        if (!hasActiveFilter) {
-          const rect = targetCard.getBoundingClientRect();
-          const dropAfter = event.clientY > rect.top + rect.height / 2;
-          let targetIndex = Number(targetCard.dataset.colIndex) + (dropAfter ? 1 : 0);
-          if (indexInColumn < targetIndex) {
-            targetIndex -= 1;
-          }
-          onReorderCard(card.id, { targetIndex });
-        }
-        return;
-      }
-      if (targetColId) {
-        onMoveCard(card.id, targetColId);
-        return;
-      }
-    }
-
-    const targetColumn = dropTarget?.closest?.('[data-column-id]');
-    if (targetColumn && targetColumn.dataset.columnId !== card.columnId) {
-      onMoveCard(card.id, targetColumn.dataset.columnId);
-    }
-  });
-
-  dragHandle.addEventListener('pointercancel', (event) => {
-    if (activeTouchDrag && activeTouchDrag.pointerId === event.pointerId) {
-      activeTouchDrag = null;
-      article.classList.remove('is-dragging');
-      dragHandle.releasePointerCapture?.(event.pointerId);
-    }
+  createCardDragController({
+    card,
+    article,
+    dragHandle,
+    indexInColumn,
+    hasActiveFilter,
+    columnsContainer,
+    onMoveCard,
+    onReorderCard,
   });
 
   const detailsBtn = document.createElement('button');
@@ -480,29 +655,6 @@ export function renderBoard({
       section.classList.add('is-mobile-hidden');
     }
 
-    section.addEventListener('dragover', (event) => {
-      event.preventDefault();
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = 'move';
-      }
-      section.classList.add('is-drop-target');
-    });
-
-    section.addEventListener('dragleave', (event) => {
-      if (!section.contains(event.relatedTarget)) {
-        section.classList.remove('is-drop-target');
-      }
-    });
-
-    section.addEventListener('drop', (event) => {
-      event.preventDefault();
-      section.classList.remove('is-drop-target');
-      const draggedCardId = event.dataTransfer?.getData('text/plain');
-      if (draggedCardId) {
-        onMoveCard(draggedCardId, col.id);
-      }
-    });
-
     const header = document.createElement('div');
     header.className = 'column-header';
 
@@ -556,6 +708,7 @@ export function renderBoard({
             indexInColumn: index,
             totalInColumn: visibleColCards.length,
             hasActiveFilter,
+            columnsContainer,
             onMoveCard,
             onReorderCard,
             onOpenCardDetails,
