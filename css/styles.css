@@ -180,6 +180,15 @@ body {
   border-color: var(--color-primary);
 }
 
+.mobile-tab-btn.is-drop-target {
+  border-color: var(--color-secondary);
+  border-style: dashed;
+  border-width: 2px;
+  background-color: var(--color-info-soft);
+  color: var(--color-on-info-soft);
+  transform: scale(1.03);
+}
+
 /* Área do quadro */
 .board-main {
   max-width: 1200px;
@@ -372,25 +381,6 @@ body.is-card-dragging {
 .badge-scheduled {
   background-color: var(--color-info-soft);
   color: var(--color-on-info-soft);
-}
-
-.card-move-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  margin-top: var(--space-xs);
-}
-
-.card-move-label {
-  font-size: var(--text-label-md-size);
-  font-weight: var(--text-label-md-weight);
-  color: var(--color-muted);
-  white-space: nowrap;
-}
-
-.card-move-select {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Campos e modais */
@@ -671,7 +661,7 @@ body.is-card-dragging {
 }
 
 .card-touch-menu-wrap {
-  display: none;
+  display: inline-flex;
   position: relative;
 }
 
@@ -1358,10 +1348,6 @@ body.is-card-dragging {
 
 [data-input-mode="mouse"] .card-reorder-group {
   display: inline-flex;
-}
-
-[data-input-mode="mouse"] .card-touch-menu-wrap {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

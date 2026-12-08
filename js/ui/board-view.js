@@ -387,38 +387,6 @@ function createCardElement({
     article.appendChild(metaRow);
   }
 
-  const moveRow = document.createElement('div');
-  moveRow.className = 'card-move-row';
-
-  const selectId = `move-${card.id}`;
-  const moveLabel = document.createElement('label');
-  moveLabel.className = 'card-move-label';
-  moveLabel.htmlFor = selectId;
-  moveLabel.textContent = 'Mover para:';
-
-  const moveSelect = document.createElement('select');
-  moveSelect.id = selectId;
-  moveSelect.className = 'input-field card-move-select';
-  moveSelect.setAttribute('aria-label', `Mover cartão "${card.title}" para`);
-
-  for (const col of columns) {
-    const option = document.createElement('option');
-    option.value = col.id;
-    option.textContent = col.name;
-    option.selected = col.id === card.columnId;
-    moveSelect.appendChild(option);
-  }
-
-  moveSelect.addEventListener('change', (event) => {
-    const targetColumnId = event.target.value;
-    if (targetColumnId && targetColumnId !== card.columnId) {
-      onMoveCard(card.id, targetColumnId);
-    }
-  });
-
-  moveRow.append(moveLabel, moveSelect);
-  article.appendChild(moveRow);
-
   const actionsRow = document.createElement('div');
   actionsRow.className = 'card-actions-row';
 
@@ -519,6 +487,23 @@ function createCardElement({
   });
 
   touchMenu.append(touchUpBtn, touchDownBtn);
+
+  for (const col of columns) {
+    if (col.id === card.columnId) {
+      continue;
+    }
+    const moveColBtn = document.createElement('button');
+    moveColBtn.type = 'button';
+    moveColBtn.className = 'button-ghost card-touch-menu-item';
+    moveColBtn.textContent = `→ Mover para ${col.name}`;
+    moveColBtn.addEventListener('click', () => {
+      touchMenu.hidden = true;
+      moreBtn.setAttribute('aria-expanded', 'false');
+      onMoveCard(card.id, col.id);
+    });
+    touchMenu.appendChild(moveColBtn);
+  }
+
   touchMenuWrap.append(moreBtn, touchMenu);
 
   actionsRow.append(dragHandle, detailsBtn, reorderGroup, touchMenuWrap);
