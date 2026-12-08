@@ -1,4 +1,5 @@
 import {
+  CARD_COLORS,
   MAX_DESCRIPTION_LENGTH,
   MAX_TAGS_PER_CARD,
   MAX_TAG_NAME_LENGTH,
@@ -52,6 +53,16 @@ const TAG_COLOR_LABELS = Object.freeze({
   purple: 'Roxo',
 });
 
+const CARD_COLOR_LABELS = Object.freeze({
+  default: 'Padrão (sem cor)',
+  blue: 'Azul',
+  green: 'Verde',
+  amber: 'Âmbar',
+  rose: 'Rosa',
+  purple: 'Roxo',
+  slate: 'Cinza',
+});
+
 const elements = {
   subtitle: document.getElementById('board-subtitle'),
   headerBoardSelect: document.getElementById('header-board-select'),
@@ -101,6 +112,7 @@ const elements = {
   editCardDescCounter: document.getElementById('edit-card-desc-counter'),
   editCardColumnSelect: document.getElementById('edit-card-column-select'),
   editCardDueInput: document.getElementById('edit-card-due-input'),
+  cardColorPicker: document.getElementById('card-color-picker'),
   editTagsList: document.getElementById('edit-tags-list'),
   quickTagsSection: document.getElementById('quick-tags-section'),
   quickTagsList: document.getElementById('quick-tags-list'),
@@ -167,6 +179,7 @@ let filterTagName = '';
 let editingCardId = null;
 let draftTags = [];
 let selectedTagColor = TAG_COLORS[0];
+let selectedCardColor = null;
 let pendingRestoreState = null;
 let pendingDeleteColumnId = null;
 let pendingDeleteAction = null;
@@ -282,6 +295,31 @@ function renderTagColorPicker() {
   }
 }
 
+function renderCardColorPicker() {
+  if (!elements.cardColorPicker) {
+    return;
+  }
+  elements.cardColorPicker.innerHTML = '';
+  const options = [null, ...CARD_COLORS];
+
+  for (const color of options) {
+    const key = color ?? 'default';
+    const label = CARD_COLOR_LABELS[key] ?? key;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `card-color-swatch card-color-swatch--${key}`;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(color === selectedCardColor));
+    btn.setAttribute('aria-label', `Fundo ${label}`);
+    btn.title = label;
+    btn.addEventListener('click', () => {
+      selectedCardColor = color;
+      renderCardColorPicker();
+    });
+    elements.cardColorPicker.appendChild(btn);
+  }
+}
+
 function renderEditTags() {
   elements.editTagsList.innerHTML = '';
   if (draftTags.length === 0) {
@@ -382,6 +420,7 @@ function openCardDetailsModal(cardId) {
   editingCardId = card.id;
   draftTags = Array.isArray(card.tags) ? card.tags.map((t) => ({ ...t })) : [];
   selectedTagColor = TAG_COLORS[0];
+  selectedCardColor = card.color ?? null;
 
   elements.editCardTitleInput.value = card.title;
   elements.editCardDescInput.value = card.description ?? '';
@@ -418,6 +457,7 @@ function openCardDetailsModal(cardId) {
     false,
   );
 
+  renderCardColorPicker();
   renderTagColorPicker();
   renderEditTags();
   renderQuickTags();
@@ -872,6 +912,7 @@ elements.editCardForm.addEventListener('submit', (event) => {
     description: elements.editCardDescInput.value,
     columnId: elements.editCardColumnSelect.value,
     dueDate: elements.editCardDueInput.value || null,
+    color: selectedCardColor,
     tags: draftTags,
   });
 

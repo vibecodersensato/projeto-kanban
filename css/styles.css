@@ -315,6 +315,12 @@ body {
   transition: none;
 }
 
+.card-task.is-drag-floating.is-action-moving {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease;
+}
+
 .card-drop-placeholder {
   height: 52px;
   min-height: 52px;
@@ -324,6 +330,25 @@ body {
   box-sizing: border-box;
   flex-shrink: 0;
   pointer-events: none;
+}
+
+.card-drop-placeholder.is-opening {
+  height: 0;
+  min-height: 0;
+  opacity: 0;
+  border-width: 0;
+  overflow: hidden;
+  transition:
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    min-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.card-drop-placeholder.is-opening.is-open {
+  height: 52px;
+  min-height: 52px;
+  opacity: 1;
+  border-width: 2px;
 }
 
 body.is-card-dragging {
@@ -621,6 +646,77 @@ body.is-card-dragging {
   color: var(--tag-purple-fg);
 }
 
+.card-tag-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.tag-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(11, 28, 48, 0.18);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .tag-dot {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.tag-dot--blue {
+  background-color: var(--tag-dot-blue);
+}
+
+.tag-dot--green {
+  background-color: var(--tag-dot-green);
+}
+
+.tag-dot--amber {
+  background-color: var(--tag-dot-amber);
+}
+
+.tag-dot--red {
+  background-color: var(--tag-dot-red);
+}
+
+.tag-dot--purple {
+  background-color: var(--tag-dot-purple);
+}
+
+.card-task--color-blue {
+  background: var(--card-bg-blue);
+  border-color: var(--card-border-blue);
+}
+
+.card-task--color-green {
+  background: var(--card-bg-green);
+  border-color: var(--card-border-green);
+}
+
+.card-task--color-amber {
+  background: var(--card-bg-amber);
+  border-color: var(--card-border-amber);
+}
+
+.card-task--color-rose {
+  background: var(--card-bg-rose);
+  border-color: var(--card-border-rose);
+}
+
+.card-task--color-purple {
+  background: var(--card-bg-purple);
+  border-color: var(--card-border-purple);
+}
+
+.card-task--color-slate {
+  background: var(--card-bg-slate);
+  border-color: var(--card-border-slate);
+}
+
 .card-desc-hint {
   margin: 0;
   font-size: var(--text-label-md-size);
@@ -823,6 +919,65 @@ body.is-card-dragging {
 
 .tag-color-swatch--purple {
   background-color: var(--tag-purple-fg);
+}
+
+.card-color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.card-color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-border);
+  cursor: pointer;
+  transition: transform var(--transition-hover), box-shadow var(--transition-hover);
+}
+
+.card-color-swatch[aria-checked="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-secondary);
+  transform: scale(1.06);
+}
+
+.card-color-swatch--default {
+  background: var(--color-surface);
+  position: relative;
+}
+
+.card-color-swatch--default::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: var(--radius-full);
+  border: 1px dashed var(--color-muted);
+}
+
+.card-color-swatch--blue {
+  background: var(--card-swatch-blue);
+}
+
+.card-color-swatch--green {
+  background: var(--card-swatch-green);
+}
+
+.card-color-swatch--amber {
+  background: var(--card-swatch-amber);
+}
+
+.card-color-swatch--rose {
+  background: var(--card-swatch-rose);
+}
+
+.card-color-swatch--purple {
+  background: var(--card-swatch-purple);
+}
+
+.card-color-swatch--slate {
+  background: var(--card-swatch-slate);
 }
 
 .modal-actions-split {
@@ -1326,7 +1481,8 @@ body.is-card-dragging {
     justify-content: center;
   }
 
-  .tag-color-swatch {
+  .tag-color-swatch,
+  .card-color-swatch {
     width: 44px;
     height: 44px;
   }

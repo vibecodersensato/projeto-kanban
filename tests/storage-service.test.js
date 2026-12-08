@@ -121,12 +121,13 @@ describe('storage-service', () => {
     const loaded = loadState(storage, STORAGE_KEY);
     assert.equal(loaded.ok, true);
     assert.equal(loaded.state.boards[0].cards[0].description, '');
+    assert.equal(loaded.state.boards[0].cards[0].color, null);
     assert.deepEqual(loaded.state.boards[0].cards[0].tags, []);
   });
 
   it('exporta e valida cópia de segurança JSON recusando arquivos inválidos', () => {
     let state = createDefaultState();
-    state = addCard(state, { title: 'Tarefa backup' }).state;
+    state = addCard(state, { title: 'Tarefa backup', color: 'purple' }).state;
 
     const exported = exportBackupJSON(state);
     assert.equal(exported.ok, true);
@@ -134,10 +135,18 @@ describe('storage-service', () => {
     const parsed = parseAndValidateBackup(exported.json);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.state.boards[0].cards[0].title, 'Tarefa backup');
+    assert.equal(parsed.state.boards[0].cards[0].color, 'purple');
 
     assert.equal(parseAndValidateBackup('{invalido').ok, false);
     assert.equal(
       parseAndValidateBackup(JSON.stringify({ version: 1, boards: [] })).ok,
+      false,
+    );
+
+    const invalidColorBackup = JSON.parse(exported.json);
+    invalidColorBackup.boards[0].cards[0].color = 'cor-invalida';
+    assert.equal(
+      parseAndValidateBackup(JSON.stringify(invalidColorBackup)).ok,
       false,
     );
   });

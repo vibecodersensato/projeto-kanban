@@ -18,6 +18,25 @@ export const TAG_COLORS = Object.freeze([
   'purple',
 ]);
 
+export const CARD_COLORS = Object.freeze([
+  'blue',
+  'green',
+  'amber',
+  'rose',
+  'purple',
+  'slate',
+]);
+
+function validateCardColor(color) {
+  if (color === undefined || color === null || color === '') {
+    return { valid: true, color: null };
+  }
+  if (typeof color === 'string' && CARD_COLORS.includes(color)) {
+    return { valid: true, color };
+  }
+  return { valid: false, error: 'Selecione uma cor de cartão válida.' };
+}
+
 export const DEFAULT_COLUMNS = Object.freeze([
   { id: 'col-todo', name: 'A fazer', limit: null },
   { id: 'col-doing', name: 'Fazendo', limit: null },
@@ -578,12 +597,21 @@ export function addCard(state, input) {
     };
   }
 
+  const colorCheck = validateCardColor(input?.color);
+  if (!colorCheck.valid) {
+    return {
+      ok: false,
+      error: colorCheck.error,
+    };
+  }
+
   const newCard = {
     id: generateEntityId('card'),
     columnId: targetColumnId,
     title: titleCheck.title,
     description: descCheck.description,
     dueDate: normalizedDueDate,
+    color: colorCheck.color,
     tags: tagsCheck.tags,
   };
 
@@ -650,12 +678,20 @@ export function updateCard(state, cardId, updates) {
     return { ok: false, error: 'A coluna selecionada não existe neste quadro.' };
   }
 
+  const nextColorInput =
+    updates?.color !== undefined ? updates.color : existingCard.color ?? null;
+  const colorCheck = validateCardColor(nextColorInput);
+  if (!colorCheck.valid) {
+    return { ok: false, error: colorCheck.error };
+  }
+
   const updatedCard = {
     ...existingCard,
     title: titleCheck.title,
     description: descCheck.description,
     dueDate: normalizedDueDate,
     columnId: targetColumnId,
+    color: colorCheck.color,
     tags: tagsCheck.tags,
   };
 

@@ -415,4 +415,28 @@ describe('board-service', () => {
       .map((c) => c.title);
     assert.deepEqual(todoTitles, ['A']);
   });
+
+  it('mantém cor padrão null no cartão novo e permite escolher ou remover cor válida', () => {
+    const state = createDefaultState();
+    const created = addCard(state, { title: 'Cartão colorido' });
+    assert.equal(created.ok, true);
+    assert.equal(created.card.color, null);
+
+    const colored = updateCard(created.state, created.card.id, {
+      color: 'blue',
+    });
+    assert.equal(colored.ok, true);
+    assert.equal(colored.card.color, 'blue');
+
+    const cleared = updateCard(colored.state, created.card.id, {
+      color: null,
+    });
+    assert.equal(cleared.ok, true);
+    assert.equal(cleared.card.color, null);
+
+    const invalid = updateCard(cleared.state, created.card.id, {
+      color: 'neon-pink',
+    });
+    assert.equal(invalid.ok, false);
+  });
 });

@@ -101,6 +101,33 @@
   --tag-red-fg: #93000a;
   --tag-purple-bg: #f3e8ff;
   --tag-purple-fg: #6b21a8;
+
+  /* Bolinhas de etiqueta na face do cartão */
+  --tag-dot-blue: #0284c7;
+  --tag-dot-green: #16a34a;
+  --tag-dot-amber: #d97706;
+  --tag-dot-red: #dc2626;
+  --tag-dot-purple: #9333ea;
+
+  /* Cores opcionais de fundo do cartão (claro, contraste >= 4,5:1) */
+  --card-bg-blue: linear-gradient(145deg, #f0f7ff 0%, #dbeafe 100%);
+  --card-border-blue: #bfdbfe;
+  --card-swatch-blue: #bfdbfe;
+  --card-bg-green: linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%);
+  --card-border-green: #bbf7d0;
+  --card-swatch-green: #bbf7d0;
+  --card-bg-amber: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+  --card-border-amber: #fde68a;
+  --card-swatch-amber: #fde68a;
+  --card-bg-rose: linear-gradient(145deg, #fff1f2 0%, #ffe4e6 100%);
+  --card-border-rose: #fecdd3;
+  --card-swatch-rose: #fecdd3;
+  --card-bg-purple: linear-gradient(145deg, #faf5ff 0%, #f3e8ff 100%);
+  --card-border-purple: #e9d5ff;
+  --card-swatch-purple: #e9d5ff;
+  --card-bg-slate: linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%);
+  --card-border-slate: #cbd5e1;
+  --card-swatch-slate: #cbd5e1;
 }
 
 [data-theme="dark"] {
@@ -153,6 +180,33 @@
   --tag-red-fg: #ffdad6;
   --tag-purple-bg: #3b0764;
   --tag-purple-fg: #e9d5ff;
+
+  /* Bolinhas de etiqueta na face do cartão */
+  --tag-dot-blue: #38bdf8;
+  --tag-dot-green: #4ade80;
+  --tag-dot-amber: #fbbf24;
+  --tag-dot-red: #f87171;
+  --tag-dot-purple: #c084fc;
+
+  /* Cores opcionais de fundo do cartão (escuro, contraste >= 4,5:1) */
+  --card-bg-blue: linear-gradient(145deg, #132847 0%, #0f1e36 100%);
+  --card-border-blue: #1e3a5f;
+  --card-swatch-blue: #1d4ed8;
+  --card-bg-green: linear-gradient(145deg, #102d22 0%, #0b2119 100%);
+  --card-border-green: #1b4332;
+  --card-swatch-green: #15803d;
+  --card-bg-amber: linear-gradient(145deg, #33230f 0%, #24180a 100%);
+  --card-border-amber: #523614;
+  --card-swatch-amber: #b45309;
+  --card-bg-rose: linear-gradient(145deg, #381623 0%, #270f18 100%);
+  --card-border-rose: #5b2136;
+  --card-swatch-rose: #be123c;
+  --card-bg-purple: linear-gradient(145deg, #27173d 0%, #1c102d 100%);
+  --card-border-purple: #422566;
+  --card-swatch-purple: #7e22ce;
+  --card-bg-slate: linear-gradient(145deg, #1e293b 0%, #151d2b 100%);
+  --card-border-slate: #334155;
+  --card-swatch-slate: #475569;
 }
 
 @media (prefers-reduced-motion: reduce) {

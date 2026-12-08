@@ -7,6 +7,166 @@ import {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 let activeCardMenuState = null;
+let activeActionMoveCleanup = null;
+
+function animateCardActionMove({
+  article,
+  card,
+  direction = null,
+  targetColumnId = null,
+  columnsContainer,
+  mobileTabsContainer,
+  onSyncMobileColumn,
+  onCommit,
+}) {
+  if (activeActionMoveCleanup) {
+    activeActionMoveCleanup();
+    activeActionMoveCleanup = null;
+  }
+
+  const reducedMotion = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)',
+  ).matches;
+  if (reducedMotion || !article?.isConnected || !columnsContainer) {
+    onCommit();
+    return;
+  }
+
+  const originSection = article.closest('.column-track[data-column-id]');
+  const originList = article.closest('.column-cards');
+  if (!originSection || !originList) {
+    onCommit();
+    return;
+  }
+
+  const startRect = article.getBoundingClientRect();
+  if (startRect.width === 0 || startRect.height === 0) {
+    onCommit();
+    return;
+  }
+
+  let targetList = originList;
+  let targetSection = originSection;
+
+  if (targetColumnId && targetColumnId !== card.columnId) {
+    targetSection = columnsContainer.querySelector(
+      `.column-track[data-column-id="${CSS.escape(targetColumnId)}"]`,
+    );
+    targetList = targetSection?.querySelector('.column-cards') ?? null;
+    if (!targetSection || !targetList) {
+      onCommit();
+      return;
+    }
+
+    if (targetSection.classList.contains('is-mobile-hidden')) {
+      if (mobileTabsContainer) {
+        for (const tab of mobileTabsContainer.querySelectorAll(
+          '.mobile-tab-btn[data-mobile-tab-column-id]',
+        )) {
+          const isTarget = tab.dataset.mobileTabColumnId === targetColumnId;
+          tab.setAttribute('aria-selected', String(isTarget));
+          tab.classList.toggle('is-drop-target', isTarget);
+        }
+      }
+      for (const sec of columnsContainer.querySelectorAll(
+        '.column-track[data-column-id]',
+      )) {
+        sec.classList.toggle(
+          'is-mobile-hidden',
+          sec.dataset.columnId !== targetColumnId,
+        );
+      }
+      onSyncMobileColumn?.(targetColumnId);
+    }
+
+    targetSection.classList.add('is-drop-target');
+    const emptyMsg = targetList.querySelector('.column-empty');
+    if (emptyMsg) {
+      emptyMsg.hidden = true;
+    }
+  }
+
+  const floatingEl = article.cloneNode(true);
+  floatingEl.classList.add('is-drag-floating', 'is-action-moving');
+  floatingEl.style.width = `${startRect.width}px`;
+  floatingEl.style.height = `${startRect.height}px`;
+  floatingEl.style.transform = `translate3d(${startRect.left}px, ${startRect.top}px, 0) rotate(1.2deg) scale(1.02)`;
+  document.body.appendChild(floatingEl);
+
+  const placeholderEl = document.createElement('div');
+  placeholderEl.className = 'card-drop-placeholder is-opening';
+  placeholderEl.setAttribute('aria-hidden', 'true');
+
+  if (targetColumnId && targetColumnId !== card.columnId) {
+    targetList.appendChild(placeholderEl);
+  } else if (direction === 'up') {
+    const prevCard = article.previousElementSibling;
+    if (prevCard && prevCard.classList.contains('card-task')) {
+      originList.insertBefore(placeholderEl, prevCard);
+    } else {
+      originList.insertBefore(placeholderEl, article);
+    }
+  } else if (direction === 'down') {
+    const nextCard = article.nextElementSibling;
+    if (nextCard && nextCard.classList.contains('card-task')) {
+      nextCard.after(placeholderEl);
+    } else {
+      originList.appendChild(placeholderEl);
+    }
+  }
+
+  article.classList.add('is-drag-source-hidden');
+
+  // Força o estado inicial antes de abrir o espaço e mover o cartão flutuante
+  void placeholderEl.offsetHeight;
+  placeholderEl.classList.add('is-open');
+
+  let finished = false;
+  let timerId = null;
+
+  const cleanup = (shouldCommit = false) => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    floatingEl.remove();
+    placeholderEl.remove();
+    targetSection.classList.remove('is-drop-target');
+    if (mobileTabsContainer) {
+      for (const tab of mobileTabsContainer.querySelectorAll(
+        '.mobile-tab-btn.is-drop-target',
+      )) {
+        tab.classList.remove('is-drop-target');
+      }
+    }
+    article.classList.remove('is-drag-source-hidden');
+    if (activeActionMoveCleanup === cancelCleanup) {
+      activeActionMoveCleanup = null;
+    }
+    if (shouldCommit) {
+      onCommit();
+    }
+  };
+
+  const cancelCleanup = () => cleanup(false);
+  activeActionMoveCleanup = cancelCleanup;
+
+  requestAnimationFrame(() => {
+    if (finished) {
+      return;
+    }
+    placeholderEl.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const targetRect = placeholderEl.getBoundingClientRect();
+    const destX = targetRect.left || startRect.left;
+    const destY = targetRect.top || startRect.top;
+    floatingEl.style.transform = `translate3d(${destX}px, ${destY}px, 0) rotate(0deg) scale(1)`;
+    timerId = setTimeout(() => cleanup(true), 290);
+  });
+}
 
 function closeActiveCardMenu({ restoreFocus = false } = {}) {
   if (!activeCardMenuState) {
@@ -25,11 +185,15 @@ function closeActiveCardMenu({ restoreFocus = false } = {}) {
 
 function toggleCardActionMenu({
   anchorBtn,
+  article,
   card,
   columns,
   indexInColumn,
   totalInColumn,
   hasActiveFilter,
+  columnsContainer,
+  mobileTabsContainer,
+  onSyncMobileColumn,
   onOpenCardDetails,
   onReorderCard,
   onMoveCard,
@@ -79,15 +243,34 @@ function toggleCardActionMenu({
   addMenuItem('✎ Abrir detalhes', () => onOpenCardDetails(card.id));
   addMenuItem(
     '↑ Subir na coluna',
-    () => onReorderCard(card.id, { direction: 'up' }),
+    () =>
+      animateCardActionMove({
+        article,
+        card,
+        direction: 'up',
+        columnsContainer,
+        mobileTabsContainer,
+        onSyncMobileColumn,
+        onCommit: () => onReorderCard(card.id, { direction: 'up' }),
+      }),
     hasActiveFilter || indexInColumn === 0,
   );
   addMenuItem(
     '↓ Descer na coluna',
-    () => onReorderCard(card.id, { direction: 'down' }),
+    () =>
+      animateCardActionMove({
+        article,
+        card,
+        direction: 'down',
+        columnsContainer,
+        mobileTabsContainer,
+        onSyncMobileColumn,
+        onCommit: () => onReorderCard(card.id, { direction: 'down' }),
+      }),
     hasActiveFilter || indexInColumn >= totalInColumn - 1,
   );
 
+  const currentColIndex = columns.findIndex((col) => col.id === card.columnId);
   const otherColumns = columns.filter((col) => col.id !== card.columnId);
   if (otherColumns.length > 0) {
     const sep = document.createElement('hr');
@@ -95,7 +278,20 @@ function toggleCardActionMenu({
     menuEl.appendChild(sep);
 
     for (const col of otherColumns) {
-      addMenuItem(`→ Mover para ${col.name}`, () => onMoveCard(card.id, col.id));
+      const targetColIndex = columns.findIndex((item) => item.id === col.id);
+      const arrow =
+        currentColIndex !== -1 && targetColIndex < currentColIndex ? '←' : '→';
+      addMenuItem(`${arrow} Mover para ${col.name}`, () =>
+        animateCardActionMove({
+          article,
+          card,
+          targetColumnId: col.id,
+          columnsContainer,
+          mobileTabsContainer,
+          onSyncMobileColumn,
+          onCommit: () => onMoveCard(card.id, col.id),
+        }),
+      );
     }
   }
 
@@ -234,13 +430,15 @@ function createTagsRow(tags) {
   }
 
   const row = document.createElement('div');
-  row.className = 'card-tags';
+  row.className = 'card-tag-dots';
 
   for (const tag of tags) {
-    const chip = document.createElement('span');
-    chip.className = `chip-tag chip-tag--${tag.color || 'blue'}`;
-    chip.textContent = tag.name;
-    row.appendChild(chip);
+    const dot = document.createElement('span');
+    dot.className = `tag-dot tag-dot--${tag.color || 'blue'}`;
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', `Etiqueta: ${tag.name}`);
+    dot.title = tag.name;
+    row.appendChild(dot);
   }
 
   return row;
@@ -639,7 +837,9 @@ function createCardElement({
   onOpenCardDetails,
 }) {
   const article = document.createElement('article');
-  article.className = 'card-task';
+  article.className = card.color
+    ? `card-task card-task--color-${card.color}`
+    : 'card-task';
   article.dataset.cardId = card.id;
   article.dataset.columnId = card.columnId;
   article.dataset.colIndex = String(indexInColumn);
@@ -692,11 +892,15 @@ function createCardElement({
     event.stopPropagation();
     toggleCardActionMenu({
       anchorBtn: moreBtn,
+      article,
       card,
       columns,
       indexInColumn,
       totalInColumn,
       hasActiveFilter,
+      columnsContainer,
+      mobileTabsContainer,
+      onSyncMobileColumn,
       onOpenCardDetails,
       onReorderCard,
       onMoveCard,

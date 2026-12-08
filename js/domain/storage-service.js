@@ -1,4 +1,5 @@
 import {
+  CARD_COLORS,
   MAX_BOARDS,
   MAX_COLUMNS_PER_BOARD,
   MAX_DESCRIPTION_LENGTH,
@@ -46,6 +47,14 @@ function isValidCardShape(card, columnIds = null) {
     card.description !== undefined &&
     (typeof card.description !== 'string' ||
       card.description.length > MAX_DESCRIPTION_LENGTH)
+  ) {
+    return false;
+  }
+
+  if (
+    card.color !== undefined &&
+    card.color !== null &&
+    (typeof card.color !== 'string' || !CARD_COLORS.includes(card.color))
   ) {
     return false;
   }
@@ -141,6 +150,7 @@ function normalizeCard(card) {
     ...card,
     description: typeof card.description === 'string' ? card.description : '',
     dueDate: card.dueDate ?? null,
+    color: CARD_COLORS.includes(card.color) ? card.color : null,
     tags: Array.isArray(card.tags) ? card.tags : [],
   };
 }
