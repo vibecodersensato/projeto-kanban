@@ -6,6 +6,150 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+let activeCardMenuState = null;
+
+function closeActiveCardMenu({ restoreFocus = false } = {}) {
+  if (!activeCardMenuState) {
+    return;
+  }
+  const { anchorBtn, menuEl, backdropEl, cleanup } = activeCardMenuState;
+  activeCardMenuState = null;
+  cleanup();
+  menuEl.remove();
+  backdropEl.remove();
+  anchorBtn?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && anchorBtn?.isConnected) {
+    anchorBtn.focus();
+  }
+}
+
+function toggleCardActionMenu({
+  anchorBtn,
+  card,
+  columns,
+  indexInColumn,
+  totalInColumn,
+  hasActiveFilter,
+  onOpenCardDetails,
+  onReorderCard,
+  onMoveCard,
+}) {
+  if (activeCardMenuState?.cardId === card.id) {
+    closeActiveCardMenu();
+    return;
+  }
+
+  closeActiveCardMenu();
+
+  const backdropEl = document.createElement('div');
+  backdropEl.className = 'card-menu-backdrop';
+
+  const menuEl = document.createElement('div');
+  menuEl.className = 'card-context-menu';
+  menuEl.setAttribute('role', 'menu');
+  menuEl.setAttribute('aria-label', `Ações do cartão "${card.title}"`);
+
+  const isSheet =
+    document.documentElement.dataset.inputMode === 'touch' ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth <= 768;
+
+  if (isSheet) {
+    menuEl.classList.add('is-sheet');
+    const header = document.createElement('div');
+    header.className = 'card-context-menu-header';
+    header.textContent = card.title;
+    menuEl.appendChild(header);
+  }
+
+  function addMenuItem(label, onSelect, disabled = false) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'button-ghost card-context-menu-item';
+    btn.setAttribute('role', 'menuitem');
+    btn.textContent = label;
+    btn.disabled = disabled;
+    btn.addEventListener('click', () => {
+      closeActiveCardMenu();
+      onSelect();
+    });
+    menuEl.appendChild(btn);
+  }
+
+  addMenuItem('✎ Abrir detalhes', () => onOpenCardDetails(card.id));
+  addMenuItem(
+    '↑ Subir na coluna',
+    () => onReorderCard(card.id, { direction: 'up' }),
+    hasActiveFilter || indexInColumn === 0,
+  );
+  addMenuItem(
+    '↓ Descer na coluna',
+    () => onReorderCard(card.id, { direction: 'down' }),
+    hasActiveFilter || indexInColumn >= totalInColumn - 1,
+  );
+
+  const otherColumns = columns.filter((col) => col.id !== card.columnId);
+  if (otherColumns.length > 0) {
+    const sep = document.createElement('hr');
+    sep.className = 'divider';
+    menuEl.appendChild(sep);
+
+    for (const col of otherColumns) {
+      addMenuItem(`→ Mover para ${col.name}`, () => onMoveCard(card.id, col.id));
+    }
+  }
+
+  document.body.append(backdropEl, menuEl);
+  anchorBtn.setAttribute('aria-expanded', 'true');
+
+  if (!isSheet) {
+    const pad = 12;
+    const anchorRect = anchorBtn.getBoundingClientRect();
+    const menuRect = menuEl.getBoundingClientRect();
+
+    let left = anchorRect.right - menuRect.width;
+    if (left < pad) {
+      left = Math.min(anchorRect.left, window.innerWidth - menuRect.width - pad);
+    }
+    left = Math.max(pad, Math.min(left, window.innerWidth - menuRect.width - pad));
+
+    let top = anchorRect.bottom + 6;
+    if (top + menuRect.height > window.innerHeight - pad) {
+      const above = anchorRect.top - menuRect.height - 6;
+      top =
+        above >= pad
+          ? above
+          : Math.max(pad, window.innerHeight - menuRect.height - pad);
+    }
+
+    menuEl.style.left = `${Math.round(left)}px`;
+    menuEl.style.top = `${Math.round(top)}px`;
+  }
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeActiveCardMenu({ restoreFocus: true });
+    }
+  };
+  const handleResize = () => closeActiveCardMenu();
+
+  backdropEl.addEventListener('click', () => closeActiveCardMenu());
+  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('resize', handleResize);
+
+  activeCardMenuState = {
+    cardId: card.id,
+    anchorBtn,
+    menuEl,
+    backdropEl,
+    cleanup: () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    },
+  };
+}
+
 function createCardActionIcon(kind) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -113,6 +257,7 @@ function createCardDragController({
   onSyncMobileColumn,
   onMoveCard,
   onReorderCard,
+  onOpenCardDetails,
 }) {
   const DRAG_THRESHOLD_PX = 5;
   const TAB_DWELL_MS = 450;
@@ -123,6 +268,7 @@ function createCardDragController({
   let latestY = 0;
   let hoveredTabId = null;
   let tabDwellTimer = null;
+  let suppressClick = false;
 
   function setEmptyMessageHidden(cardsList, hidden) {
     const emptyMsg = cardsList?.querySelector('.column-empty');
@@ -205,6 +351,8 @@ function createCardDragController({
   }
 
   function activateDrag(clientX, clientY) {
+    closeActiveCardMenu();
+    suppressClick = true;
     const rect = article.getBoundingClientRect();
     const offsetX = clientX - rect.left;
     const offsetY = clientY - rect.top;
@@ -353,6 +501,10 @@ function createCardDragController({
       return;
     }
 
+    requestAnimationFrame(() => {
+      suppressClick = false;
+    });
+
     const droppedTabColId = hoveredTabId;
     if (droppedTabColId) {
       cleanup();
@@ -459,6 +611,16 @@ function createCardDragController({
     }
     startSession(event, false);
   });
+
+  article.addEventListener('click', (event) => {
+    if (suppressClick) {
+      return;
+    }
+    if (event.target.closest('button, a, select, input, textarea, [role="menuitem"]')) {
+      return;
+    }
+    onOpenCardDetails(card.id);
+  });
 }
 
 function createCardElement({
@@ -482,10 +644,68 @@ function createCardElement({
   article.dataset.columnId = card.columnId;
   article.dataset.colIndex = String(indexInColumn);
 
+  const headerRow = document.createElement('div');
+  headerRow.className = 'card-header-row';
+
   const tagsRow = createTagsRow(card.tags);
   if (tagsRow) {
-    article.appendChild(tagsRow);
+    headerRow.appendChild(tagsRow);
+  } else {
+    const spacer = document.createElement('span');
+    spacer.className = 'card-header-spacer';
+    headerRow.appendChild(spacer);
   }
+
+  const headerActions = document.createElement('div');
+  headerActions.className = 'card-header-actions';
+
+  const dragHandle = document.createElement('button');
+  dragHandle.type = 'button';
+  dragHandle.className = 'button-ghost card-drag-handle';
+  dragHandle.textContent = '⠿';
+  dragHandle.title = 'Arrastar cartão';
+  dragHandle.setAttribute('aria-label', `Arrastar cartão "${card.title}"`);
+
+  createCardDragController({
+    card,
+    article,
+    dragHandle,
+    indexInColumn,
+    hasActiveFilter,
+    columnsContainer,
+    mobileTabsContainer,
+    onSyncMobileColumn,
+    onMoveCard,
+    onReorderCard,
+    onOpenCardDetails,
+  });
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'button-ghost card-icon-btn card-more-btn';
+  moreBtn.title = 'Mais ações';
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.setAttribute('aria-label', `Mais ações de "${card.title}"`);
+  moreBtn.appendChild(createCardActionIcon('more'));
+  moreBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleCardActionMenu({
+      anchorBtn: moreBtn,
+      card,
+      columns,
+      indexInColumn,
+      totalInColumn,
+      hasActiveFilter,
+      onOpenCardDetails,
+      onReorderCard,
+      onMoveCard,
+    });
+  });
+
+  headerActions.append(dragHandle, moreBtn);
+  headerRow.appendChild(headerActions);
+  article.appendChild(headerRow);
 
   const titleEl = document.createElement('h3');
   titleEl.className = 'card-title';
@@ -506,132 +726,6 @@ function createCardElement({
     metaRow.appendChild(badge);
     article.appendChild(metaRow);
   }
-
-  const actionsRow = document.createElement('div');
-  actionsRow.className = 'card-actions-row';
-
-  const dragHandle = document.createElement('button');
-  dragHandle.type = 'button';
-  dragHandle.className = 'button-ghost card-drag-handle';
-  dragHandle.textContent = '⠿';
-  dragHandle.title = 'Arrastar cartão';
-  dragHandle.setAttribute('aria-label', `Arrastar cartão "${card.title}"`);
-
-  createCardDragController({
-    card,
-    article,
-    dragHandle,
-    indexInColumn,
-    hasActiveFilter,
-    columnsContainer,
-    mobileTabsContainer,
-    onSyncMobileColumn,
-    onMoveCard,
-    onReorderCard,
-  });
-
-  const detailsBtn = document.createElement('button');
-  detailsBtn.type = 'button';
-  detailsBtn.className = 'button-ghost card-icon-btn card-details-btn';
-  detailsBtn.title = 'Detalhes';
-  detailsBtn.setAttribute('aria-label', `Abrir detalhes de "${card.title}"`);
-  detailsBtn.appendChild(createCardActionIcon('details'));
-  detailsBtn.addEventListener('click', () => onOpenCardDetails(card.id));
-
-  const reorderGroup = document.createElement('div');
-  reorderGroup.className = 'card-reorder-group';
-
-  const upBtn = document.createElement('button');
-  upBtn.type = 'button';
-  upBtn.className = 'button-ghost card-icon-btn';
-  upBtn.textContent = '↑';
-  upBtn.title = 'Subir cartão na coluna';
-  upBtn.setAttribute('aria-label', `Subir cartão "${card.title}"`);
-  upBtn.disabled = hasActiveFilter || indexInColumn === 0;
-  upBtn.addEventListener('click', () =>
-    onReorderCard(card.id, { direction: 'up' }),
-  );
-
-  const downBtn = document.createElement('button');
-  downBtn.type = 'button';
-  downBtn.className = 'button-ghost card-icon-btn';
-  downBtn.textContent = '↓';
-  downBtn.title = 'Descer cartão na coluna';
-  downBtn.setAttribute('aria-label', `Descer cartão "${card.title}"`);
-  downBtn.disabled = hasActiveFilter || indexInColumn >= totalInColumn - 1;
-  downBtn.addEventListener('click', () =>
-    onReorderCard(card.id, { direction: 'down' }),
-  );
-
-  reorderGroup.append(upBtn, downBtn);
-
-  const touchMenuWrap = document.createElement('div');
-  touchMenuWrap.className = 'card-touch-menu-wrap';
-
-  const moreBtn = document.createElement('button');
-  moreBtn.type = 'button';
-  moreBtn.className = 'button-subtle card-icon-btn card-more-btn';
-  moreBtn.title = 'Mais ações';
-  moreBtn.setAttribute('aria-expanded', 'false');
-  moreBtn.setAttribute('aria-haspopup', 'true');
-  moreBtn.setAttribute('aria-label', `Mais ações de "${card.title}"`);
-  moreBtn.appendChild(createCardActionIcon('more'));
-
-  const touchMenu = document.createElement('div');
-  touchMenu.className = 'card-touch-menu';
-  touchMenu.hidden = true;
-
-  const touchUpBtn = document.createElement('button');
-  touchUpBtn.type = 'button';
-  touchUpBtn.className = 'button-ghost card-touch-menu-item';
-  touchUpBtn.textContent = '↑ Subir na coluna';
-  touchUpBtn.disabled = hasActiveFilter || indexInColumn === 0;
-  touchUpBtn.addEventListener('click', () => {
-    touchMenu.hidden = true;
-    moreBtn.setAttribute('aria-expanded', 'false');
-    onReorderCard(card.id, { direction: 'up' });
-  });
-
-  const touchDownBtn = document.createElement('button');
-  touchDownBtn.type = 'button';
-  touchDownBtn.className = 'button-ghost card-touch-menu-item';
-  touchDownBtn.textContent = '↓ Descer na coluna';
-  touchDownBtn.disabled = hasActiveFilter || indexInColumn >= totalInColumn - 1;
-  touchDownBtn.addEventListener('click', () => {
-    touchMenu.hidden = true;
-    moreBtn.setAttribute('aria-expanded', 'false');
-    onReorderCard(card.id, { direction: 'down' });
-  });
-
-  moreBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const nextOpen = touchMenu.hidden;
-    touchMenu.hidden = !nextOpen;
-    moreBtn.setAttribute('aria-expanded', String(nextOpen));
-  });
-
-  touchMenu.append(touchUpBtn, touchDownBtn);
-
-  for (const col of columns) {
-    if (col.id === card.columnId) {
-      continue;
-    }
-    const moveColBtn = document.createElement('button');
-    moveColBtn.type = 'button';
-    moveColBtn.className = 'button-ghost card-touch-menu-item';
-    moveColBtn.textContent = `→ Mover para ${col.name}`;
-    moveColBtn.addEventListener('click', () => {
-      touchMenu.hidden = true;
-      moreBtn.setAttribute('aria-expanded', 'false');
-      onMoveCard(card.id, col.id);
-    });
-    touchMenu.appendChild(moveColBtn);
-  }
-
-  touchMenuWrap.append(moreBtn, touchMenu);
-
-  actionsRow.append(dragHandle, detailsBtn, reorderGroup, touchMenuWrap);
-  article.appendChild(actionsRow);
 
   return article;
 }
@@ -662,6 +756,8 @@ export function renderBoard({
   if (!board) {
     return;
   }
+
+  closeActiveCardMenu();
 
   if (subtitleElement) {
     subtitleElement.textContent = board.name;
