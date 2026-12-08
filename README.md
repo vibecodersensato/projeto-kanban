@@ -10,7 +10,7 @@ Organizador visual individual de tarefas por etapa para projetos pessoais e trab
 
 - **Quadro inicial e persistência local:** abre imediatamente com as colunas `A fazer`, `Fazendo` e `Feito` e mantém seus cartões salvos automaticamente no navegador entre visitas.
 - **Criação de cartões com prazo:** permite criar cartões com título de até 100 caracteres (com contador em tempo real) e prazo opcional.
-- **Movimentação acessível:** move cartões entre colunas e dentro da própria coluna com arrastar dinâmico (cartão acompanhando o cursor ou o dedo pela alça dedicada e espaço pontilhado indicando a posição exata de encaixe) ou por seletores e menus explícitos para teclado e toque, adaptando-se automaticamente também em dispositivos híbridos.
+- **Movimentação acessível:** move cartões entre colunas e dentro da própria coluna com arrastar dinâmico (no mouse pelo cartão inteiro; no celular pela alça dedicada com soltura direta ou troca automática pelas abas do topo, mantendo o espaço pontilhado de encaixe) ou sem arrastar pelo menu explícito de ações no cartão e pela janela de detalhes, adaptando-se automaticamente em dispositivos híbridos.
 - **Destaque de prazos e tema:** destaca cartões **Vencido**, **Vence hoje** e **Concluído** com cor, ícone e texto, além de alternar entre tema claro e tema escuro.
 - **Edição completa e etiquetas:** permite abrir um cartão para editar título, descrição (até 1.000 caracteres), prazo e até 5 etiquetas coloridas (com sugestão rápida das já usadas) ou excluí-lo com confirmação.
 - **Reordenação e busca:** permite reordenar cartões dentro da mesma coluna (arrastando ou por botões acessíveis) e filtrar o quadro por etiqueta ou texto.

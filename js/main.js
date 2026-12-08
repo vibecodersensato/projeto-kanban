@@ -743,6 +743,9 @@ function render() {
       activeMobileColumnId = colId;
       render();
     },
+    onSyncMobileColumn: (colId) => {
+      activeMobileColumnId = colId;
+    },
     onSelectViewColumn: (colId) => {
       activeViewColumnId = colId;
       if (colId) {
