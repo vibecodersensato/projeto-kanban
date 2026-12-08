@@ -549,8 +549,8 @@ function persistAndRender() {
   render();
 }
 
-function handleMoveCard(cardId, targetColumnId) {
-  const result = moveCard(appState, cardId, targetColumnId);
+function handleMoveCard(cardId, targetColumnId, options) {
+  const result = moveCard(appState, cardId, targetColumnId, options);
   if (!result.ok) {
     showGlobalAlert(result.error);
     return;

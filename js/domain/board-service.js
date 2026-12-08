@@ -702,7 +702,7 @@ export function deleteCard(state, cardId) {
   return { ok: true, state: nextState };
 }
 
-export function moveCard(state, cardId, targetColumnId) {
+export function moveCard(state, cardId, targetColumnId, options = {}) {
   const board = getActiveBoard(state);
   if (!board) {
     return { ok: false, error: 'Nenhum quadro ativo encontrado.' };
@@ -725,7 +725,43 @@ export function moveCard(state, cardId, targetColumnId) {
 
   const updatedCard = { ...currentCard, columnId: targetColumnId };
   const remainingCards = board.cards.filter((card) => card.id !== cardId);
-  const nextCards = [...remainingCards, updatedCard];
+
+  let nextCards;
+  if (typeof options.targetIndex === 'number' && Number.isFinite(options.targetIndex)) {
+    const targetColumnCards = remainingCards.filter(
+      (card) => card.columnId === targetColumnId,
+    );
+    const insertIndex = Math.max(
+      0,
+      Math.min(targetColumnCards.length, Math.trunc(options.targetIndex)),
+    );
+    const reorderedTarget = [...targetColumnCards];
+    reorderedTarget.splice(insertIndex, 0, updatedCard);
+
+    if (targetColumnCards.length === 0) {
+      nextCards = [...remainingCards, updatedCard];
+    } else {
+      let cursor = 0;
+      nextCards = [];
+      let insertedTrailing = false;
+      for (const card of remainingCards) {
+        if (card.columnId === targetColumnId) {
+          if (cursor === 0) {
+            nextCards.push(...reorderedTarget);
+            insertedTrailing = true;
+          }
+          cursor += 1;
+        } else {
+          nextCards.push(card);
+        }
+      }
+      if (!insertedTrailing) {
+        nextCards.push(...reorderedTarget);
+      }
+    }
+  } else {
+    nextCards = [...remainingCards, updatedCard];
+  }
 
   const nextState = {
     ...state,
