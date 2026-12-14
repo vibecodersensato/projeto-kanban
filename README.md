@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Logo do Quadro Vivo" width="120">
+</p>
+
+<p align="center">
+  <a href="https://vibecodersensato.github.io/projeto-kanban/">Abrir o Quadro Vivo</a>
+</p>
+
 # Quadro Vivo
 
 Organizador visual individual de tarefas por etapa para projetos pessoais e trabalhos para clientes, criado para dar visibilidade rápida do que está em andamento, evitar acúmulo de tarefas simultâneas e ajudar a cumprir prazos. Funciona sem necessidade de cadastro, mantendo seus dados sob seu controle no próprio dispositivo.
